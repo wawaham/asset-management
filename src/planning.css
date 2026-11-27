@@ -84,6 +84,7 @@
 .guest-table thead th:last-child { width: 112px; }
 .guest-table tbody tr:last-child > * { border-bottom: 0; }
 .guest-table tbody th small, .guest-amounts small { display: block; margin-top: 3px; color: var(--plan-muted); font-size: 12px; }
+.guest-draft-button { padding: 3px 5px; font-size: 12px; }
 .guest-amounts { font-variant-numeric: tabular-nums; }
 .guest-amounts i { display: none; }
 .guest-status { display: inline-block; padding: 4px 7px; border-radius: 4px; background: #edf0ef; color: #4c6056; font-size: 12px; white-space: nowrap; }

@@ -11,6 +11,7 @@ const statuses = {
   uncontacted: '연락 전', invited: '초대 완료', attending: '참석 예정', declined: '불참',
 };
 const blankGuest = { name: '', relation: '', status: 'uncontacted', expected: '', received: '', memo: '' };
+const emptyBudget = {};
 const emptyGuestList = { guests: [] };
 const guestOrders = {
   registered: '등록순', name: '이름 가나다순', relation: '관계 가나다순',
@@ -31,27 +32,33 @@ function MoneyInput({ label, value, onChange, id }) {
 }
 
 function PlanningStorage({ document }) {
-  const { mode, localError, dirty, saving, message, save, conflict, reloadSaved } = document;
+  const { mode, scope, localError, dirty, saving, message, save, conflict, reloadSaved, importPreview, importDraft } = document;
+  const shared = scope === 'shared';
   const status = localError ? '브라우저에 저장하지 못했습니다.' : {
     loading: '계정 기록 확인 중', local: '이 브라우저에 자동 저장',
     offline: '계정 연결 실패 · 이 브라우저에 자동 저장',
-    cloud: dirty ? '이 브라우저에 임시 저장 · 계정 저장 대기' : '계정 기록과 동기화됨',
+    cloud: shared
+      ? (dirty ? '이 브라우저에 임시 저장 · 공유 저장 대기' : '인웅 · 운정 공유 기록')
+      : (dirty ? '이 브라우저에 임시 저장 · 개인 계정 저장 대기' : '개인 계정 기록 · 다른 계정과 공유되지 않음'),
   }[mode];
 
   return (
     <div className="plan-storage">
       <div role="status"><span>{status}</span>{message && <span>{message}</span>}</div>
+      {Boolean(importPreview?.additions) && <button type="button" className="secondary-button" onClick={importDraft} disabled={saving || conflict}>
+        <Plus size={16} /> 기존 임시본 {importPreview.additions}개 가져오기
+      </button>}
       {mode === 'cloud' && (conflict
-        ? <button type="button" className="secondary-button" onClick={reloadSaved} disabled={saving}>계정 기록 불러오기</button>
+        ? <button type="button" className="secondary-button" onClick={reloadSaved} disabled={saving}>{shared ? '공유 기록 불러오기' : '계정 기록 불러오기'}</button>
         : <button type="button" className="secondary-button" onClick={save} disabled={!dirty || saving}>
-          <Save size={16} /> {saving ? '저장 중' : '계정에 저장'}
+          <Save size={16} /> {saving ? '저장 중' : shared ? '공유 저장' : '계정에 저장'}
         </button>)}
     </div>
   );
 }
 
 export function HomeBudgetPage({ userId, assetTotal, assetMonth, assetLoading }) {
-  const document = usePlanningDocument('home_budget', userId, {});
+  const document = usePlanningDocument('home_budget', userId, emptyBudget);
   const guestDocument = usePlanningDocument('wedding_guests', userId, emptyGuestList, { readOnly: true });
   const plan = document.data;
   const updateAmount = (key, value) => document.update((current) => ({ ...current, [key]: value }));
@@ -67,15 +74,22 @@ export function HomeBudgetPage({ userId, assetTotal, assetMonth, assetLoading })
     ['집값에 쓸 자기자금', budget.ownBudget, 'cash'],
   ];
   const barTotal = metrics.reduce((total, [, value]) => total + value, 0);
+  const unresolved = Object.keys(document.budgetChoices).filter((key) => !plan[key]).length;
 
   function field(id, label, note, href) {
+    const choices = document.budgetChoices[id];
+    const draft = document.legacyDraft?.[id];
     return <div className="plan-field" key={id}>
       <div><label htmlFor={`budget-${id}`}>{label}</label>{note && <small>{note}</small>}
         {href && <a href={href} target="_blank" rel="noreferrer" aria-label={`${label} 공식 안내 (새 탭)`}>공식 안내 <ArrowUpRight size={13} /></a>}
+        {choices && !plan[id] && <small>기존 값이 다릅니다 · 인웅 {money(parseManwon(choices[0]))} / 운정 {money(parseManwon(choices[1]))}</small>}
+        {draft && draft !== plan[id] && <small>이 브라우저 임시본 · {money(parseManwon(draft))}</small>}
       </div>
       <MoneyInput id={`budget-${id}`} label={label} value={plan[id]} onChange={(value) => updateAmount(id, value)} />
     </div>;
   }
+
+  if (document.mode === 'loading') return <p role="status">예산을 불러오는 중입니다.</p>;
 
   return (
     <section className="planning-view" aria-label="내 집 예산">
@@ -123,6 +137,7 @@ export function HomeBudgetPage({ userId, assetTotal, assetMonth, assetLoading })
                 ? '비용과 비상금을 충당할 자기자금이 부족합니다.'
                 : `자기자금 ${money(budget.ownBudget)} + 예상 대출 ${money(budget.loan)}`}</small>
             {unfilled > 0 && <span className="plan-result-tag">비용 {unfilled}개 미입력 · 빈칸은 0원</span>}
+            {unresolved > 0 && <span className="plan-result-tag">합의가 필요한 예산 항목 {unresolved}개</span>}
           </section>
           <section className="plan-section plan-breakdown">
             <div className="plan-section-head"><h2>자금 배분</h2>{assetMonth && <span>{assetMonth} 저장 기록</span>}</div>
@@ -225,6 +240,8 @@ export function WeddingGuestsPage({ userId, owners }) {
     setEditing(null);
   }
 
+  if (document.mode === 'loading') return <p role="status">축의 명단을 불러오는 중입니다.</p>;
+
   return <section className="planning-view guest-view" aria-label="축의 명단">
     <div className="guest-toolbar">
       <ToggleButtonGroup exclusive size="small" value={owner} aria-label="축의 명단 소유자"
@@ -253,7 +270,10 @@ export function WeddingGuestsPage({ userId, owners }) {
     {visible.length ? <div className="guest-table-wrap"><table className="guest-table">
       <thead><tr><th scope="col">이름 · 관계</th><th scope="col">초대 상태</th><th scope="col">예상 / 받은 금액</th><th scope="col">메모</th><th scope="col">관리</th></tr></thead>
       <tbody>{visible.map((guest) => <tr key={guest.id}>
-        <th scope="row">{guest.name}{guest.relation && <small>{guest.relation}</small>}</th>
+        <th scope="row">{guest.name}{guest.relation && <small>{guest.relation}</small>}
+          {document.importPreview?.changedGuests?.has(guest.id) && <small><button type="button" className="text-button guest-draft-button"
+            onClick={() => setEditing(document.importPreview.changedGuests.get(guest.id))}>기존 임시본 확인</button></small>}
+        </th>
         <td><span className="guest-status" data-status={guest.status}>{statuses[guest.status]}</span></td>
         <td className="guest-amounts"><span><i>예상</i>{guest.expected ? money(parseManwon(guest.expected)) : '—'}</span><small><i>받은 금액</i>{guest.received ? money(parseManwon(guest.received)) : '—'}</small></td>
         <td className="guest-memo" data-empty={!guest.memo}>{guest.memo || '—'}</td>
