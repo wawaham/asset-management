@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeWeddingExpenses, weddingExpenses, weddingLedgerExpenses } from './planning-model.js';
+import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeWeddingExpenses, weddingExpenses, weddingLedgerExpenses } from './planning-model.js';
 import { previewPlanningImport } from './planning-import.js';
 
 test('subtracts every expense group and reserve before adding the planned mortgage', () => {
@@ -47,6 +47,25 @@ test('guest sorting handles Korean names, relations, blank relations and numeric
   assert.deepEqual(names('expected'), ['박지수', '김민수', '이수진', '홍길동']);
   assert.deepEqual(names('received'), ['이수진', '홍길동', '김민수', '박지수']);
   assert.deepEqual(names('registered'), ['홍길동', '박지수', '김민수', '이수진']);
+});
+
+test('company gifts are counted separately without dropping company contributions', () => {
+  const guests = [
+    { relation: '직장', status: 'attending', expected: '20' },
+    { companyPaid: true, status: 'attending', expected: '40', received: '50' },
+    { companyPaid: true, received: '10' },
+    { companyPaid: false, status: 'declined' },
+  ];
+  assert.deepEqual(summarizeGuestHeadcount(guests), { people: 2, companies: 2, attending: 1 });
+  assert.deepEqual(summarizeGuestGifts(guests), { received: 600_000, expected: 200_000 });
+});
+
+test('legacy draft comparison detects company designation without marking older individual records changed', () => {
+  const shared = { guests: [{ id: 'first' }, { id: 'second' }] };
+  const draft = { guests: [{ id: 'first', companyPaid: true }, { id: 'second', companyPaid: false }] };
+  const preview = previewPlanningImport('wedding_guests', shared, draft, {});
+  assert.deepEqual([...preview.changedGuests.keys()], ['first']);
+  assert.deepEqual(preview.data, shared);
 });
 
 test('budget uses received amounts in place of estimates, including explicit zero', () => {

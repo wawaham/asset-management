@@ -1,4 +1,4 @@
-import { weddingExpenses } from './planning-model.js';
+import { isCompanyGift, weddingExpenses } from './planning-model.js';
 
 export function previewPlanningImport(kind, shared, previous, budgetChoices) {
   if (kind === 'wedding_guests') {
@@ -13,7 +13,8 @@ export function previewPlanningImport(kind, shared, previous, budgetChoices) {
     });
     for (const guest of previousGuests) {
       const saved = known.get(guest.id);
-      if (saved && ['name', 'relation', 'status', 'expected', 'received', 'memo', 'owner'].some((key) => (guest[key] ?? '') !== (saved[key] ?? ''))) {
+      if (saved && (isCompanyGift(guest) !== isCompanyGift(saved) ||
+        ['name', 'relation', 'status', 'expected', 'received', 'memo', 'owner'].some((key) => (guest[key] ?? '') !== (saved[key] ?? '')))) {
         changedGuests.set(guest.id, guest);
       }
     }

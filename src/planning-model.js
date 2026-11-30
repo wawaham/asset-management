@@ -86,6 +86,21 @@ export function summarizeGuestGifts(guests) {
   }, { received: 0, expected: 0 });
 }
 
+export function isCompanyGift(guest) {
+  return guest.companyPaid === true;
+}
+
+export function summarizeGuestHeadcount(guests) {
+  return guests.reduce((total, guest) => {
+    if (isCompanyGift(guest)) total.companies += 1;
+    else {
+      total.people += 1;
+      if (guest.status === 'attending') total.attending += 1;
+    }
+    return total;
+  }, { people: 0, companies: 0, attending: 0 });
+}
+
 export function calculateHomeBudget(assetTotal, plan, guestGifts = { received: 0, expected: 0 }) {
   const excluded = parseManwon(plan.excluded);
   const reserve = parseManwon(plan.reserve);

@@ -67,6 +67,7 @@
 .guest-stats div:last-child { border-inline-end: 0; }
 .guest-stats dt { color: var(--plan-muted); font-size: 13px; }
 .guest-stats dd { margin: 4px 0 0; color: var(--plan-ink); font-size: 21px; font-weight: 850; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.guest-company-count { color: #72501f; font-size: 0.76em; }
 .guest-filters { justify-content: flex-start; }
 .guest-filters .MuiTextField-root { min-width: 142px; background: var(--plan-paper); }
 .guest-filters .guest-sort { min-width: 185px; }
@@ -91,6 +92,7 @@
 .guest-status[data-status="attending"] { background: #deeee2; color: #215a39; }
 .guest-status[data-status="invited"] { background: #e8ebf8; color: #3e477a; }
 .guest-status[data-status="declined"] { background: #f7e9e6; color: #813f36; }
+.guest-status[data-status="company"] { background: #f6eee0; color: #72501f; }
 .guest-memo { white-space: pre-wrap; }
 .guest-row-actions { display: flex; gap: 5px; }
 .guest-row-actions .icon-button { width: 34px; height: 34px; flex: none; }
@@ -106,8 +108,10 @@
 .guest-dialog-actions { justify-content: flex-end; margin-top: 16px; }
 .guest-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .guest-form-grid label { min-width: 0; font-size: 13px; font-weight: 750; }
-.guest-form-grid label > :is(input:not([type="radio"]), textarea, .plan-money-input) { display: flex; width: 100%; margin-top: 4px; }
-.guest-form-grid label > :is(input:not([type="radio"]), textarea) { border: 1px solid #cbd8cf; border-radius: 6px; padding: 8px; background: #fff; color: var(--plan-ink); font: inherit; }
+.guest-form-grid label > :is(input:not([type="radio"], [type="checkbox"]), textarea, .plan-money-input) { display: flex; width: 100%; margin-top: 4px; }
+.guest-form-grid label > :is(input:not([type="radio"], [type="checkbox"]), textarea) { border: 1px solid #cbd8cf; border-radius: 6px; padding: 8px; background: #fff; color: var(--plan-ink); font: inherit; }
+.guest-company-toggle { display: flex; align-items: center; gap: 8px; min-height: 34px; width: fit-content; cursor: pointer; }
+.guest-company-toggle input { width: 16px; height: 16px; margin: 0; accent-color: #195950; }
 .guest-form-grid textarea { resize: vertical; }
 .guest-status-field, .guest-full { grid-column: 1 / -1; }
 .guest-status-field { min-width: 0; margin: 0; padding: 0; border: 0; }

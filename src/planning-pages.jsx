@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { ArrowUpRight, Check, ChevronDown, ClipboardList, House, Pencil, Plus, Save, Search, Trash2, WalletCards, X } from 'lucide-react';
-import { budgetGroups, calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts } from './planning-model';
+import { budgetGroups, calculateHomeBudget, isCompanyGift, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
 import './planning.css';
 
@@ -179,6 +179,7 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
 function GuestDialog({ guest, onClose, onSave }) {
   const dialog = useRef(null);
   const [draft, setDraft] = useState(guest);
+  const companyPaid = isCompanyGift(draft);
   const update = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
@@ -198,13 +199,14 @@ function GuestDialog({ guest, onClose, onSave }) {
         <button type="button" className="icon-button" title="닫기" aria-label="닫기" onClick={onClose}><X size={18} /></button>
       </div>
       <div className="guest-form-grid">
-        <label>이름<input autoFocus required maxLength={60} value={draft.name} onChange={(event) => update('name', event.target.value)} /></label>
-        <label>관계 · 소속<input placeholder="예: 대학 친구, 직장" maxLength={60} value={draft.relation} onChange={(event) => update('relation', event.target.value)} /></label>
-        <fieldset className="guest-status-field"><legend>초대 상태</legend><div>
+        <label>{companyPaid ? '회사명' : '이름'}<input autoFocus required maxLength={60} value={draft.name} onChange={(event) => update('name', event.target.value)} /></label>
+        <label>관계 · 소속<input placeholder={companyPaid ? '예: 복지팀, 사내 복지' : '예: 대학 친구, 직장'} maxLength={60} value={draft.relation} onChange={(event) => update('relation', event.target.value)} /></label>
+        <label className="guest-company-toggle guest-full"><input type="checkbox" checked={companyPaid} onChange={(event) => update('companyPaid', event.target.checked)} /> 회사 지급</label>
+        {!companyPaid && <fieldset className="guest-status-field"><legend>초대 상태</legend><div>
           {Object.entries(statuses).map(([key, label]) => <label key={key}>
             <input type="radio" name="guest-status" value={key} checked={draft.status === key} onChange={() => update('status', key)} /><span>{label}</span>
           </label>)}
-        </div></fieldset>
+        </div></fieldset>}
         <label>예상 축의금<MoneyInput label="예상 축의금 (만원)" value={draft.expected} onChange={(value) => update('expected', value)} /></label>
         <label>받은 축의금<MoneyInput label="받은 축의금 (만원)" value={draft.received} onChange={(value) => update('received', value)} /></label>
         <label className="guest-full">메모<textarea rows={3} maxLength={400} value={draft.memo} onChange={(event) => update('memo', event.target.value)} /></label>
@@ -214,6 +216,14 @@ function GuestDialog({ guest, onClose, onSave }) {
       </div>
     </form>
   </dialog>;
+}
+
+function GuestCount({ count, showUnit = false }) {
+  const companyLabel = `회사 지급 ${count.companies}건`;
+  return <span>{count.people}{showUnit && '명'}{count.companies > 0 && <>
+    <span className="guest-company-count" title={companyLabel} aria-hidden="true">({count.companies})</span>
+    <span className="sr-only">, {companyLabel}</span>
+  </>}</span>;
 }
 
 export function WeddingGuestsPage({ userId, owners }) {
@@ -226,8 +236,9 @@ export function WeddingGuestsPage({ userId, owners }) {
   const [removed, setRemoved] = useState(null);
   const guests = Array.isArray(document.data.guests) ? document.data.guests : [];
   const owned = guests.filter((guest) => guest.owner === owner);
+  const headcount = summarizeGuestHeadcount(owned);
   const query = search.trim().toLocaleLowerCase();
-  const visible = sortWeddingGuests(owned.filter((guest) => (filter === 'all' || guest.status === filter) &&
+  const visible = sortWeddingGuests(owned.filter((guest) => (filter === 'all' || (!isCompanyGift(guest) && guest.status === filter)) &&
     [guest.name, guest.relation, guest.memo].some((value) => String(value || '').toLocaleLowerCase().includes(query))), order);
   const updateGuests = (updater) => document.update((current) => ({ ...current, guests: updater(current.guests || []) }), { automatic: true });
 
@@ -248,14 +259,14 @@ export function WeddingGuestsPage({ userId, owners }) {
     <div className="guest-toolbar">
       <ToggleButtonGroup exclusive size="small" value={owner} aria-label="축의 명단 소유자"
         onChange={(_event, value) => { if (value) { setOwner(value); setSearch(''); setFilter('all'); } }}>
-        {owners.map((name) => <ToggleButton value={name} key={name}>{name} <span>{guests.filter((guest) => guest.owner === name).length}</span></ToggleButton>)}
+        {owners.map((name) => <ToggleButton value={name} key={name}>{name} <GuestCount count={name === owner ? headcount : summarizeGuestHeadcount(guests.filter((guest) => guest.owner === name))} /></ToggleButton>)}
       </ToggleButtonGroup>
       <button className="primary-button" onClick={() => setEditing(blankGuest)}><Plus size={17} /> 명단 추가</button>
     </div>
     <PlanningStorage document={document} automatic />
     <dl className="guest-stats">
-      <div><dt>전체 명단</dt><dd>{owned.length}명</dd></div>
-      <div><dt>참석 예정</dt><dd>{owned.filter((guest) => guest.status === 'attending').length}명</dd></div>
+      <div><dt>전체 명단</dt><dd><GuestCount count={headcount} showUnit /></dd></div>
+      <div><dt>참석 예정</dt><dd>{headcount.attending}명</dd></div>
       <div><dt>예상 축의금</dt><dd>{money(owned.reduce((sum, guest) => sum + parseManwon(guest.expected), 0))}</dd></div>
       <div><dt>받은 축의금</dt><dd>{money(owned.reduce((sum, guest) => sum + parseManwon(guest.received), 0))}</dd></div>
     </dl>
@@ -277,7 +288,7 @@ export function WeddingGuestsPage({ userId, owners }) {
           {document.automaticImportPreview?.changedGuests?.has(guest.id) && <small><button type="button" className="text-button guest-draft-button"
             onClick={() => setEditing(document.automaticImportPreview.changedGuests.get(guest.id))}>기존 임시본 확인</button></small>}
         </th>
-        <td><span className="guest-status" data-status={guest.status}>{statuses[guest.status]}</span></td>
+        <td>{isCompanyGift(guest) ? <span className="guest-status" data-status="company">회사 지급</span> : <span className="guest-status" data-status={guest.status}>{statuses[guest.status]}</span>}</td>
         <td className="guest-amounts"><span><i>예상</i>{guest.expected ? money(parseManwon(guest.expected)) : '—'}</span><small><i>받은 금액</i>{guest.received ? money(parseManwon(guest.received)) : '—'}</small></td>
         <td className="guest-memo" data-empty={!guest.memo}>{guest.memo || '—'}</td>
         <td><div className="guest-row-actions">
