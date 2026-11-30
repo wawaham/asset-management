@@ -12,6 +12,7 @@ const statuses = {
 };
 const blankGuest = { name: '', relation: '', status: 'uncontacted', expected: '', received: '', memo: '' };
 const emptyGuestList = { guests: [] };
+const guestFields = ['guests'];
 const guestOrders = {
   registered: '등록순', name: '이름 가나다순', relation: '관계 가나다순',
   expected: '예상 축의금 높은 순', received: '받은 축의금 높은 순',
@@ -216,7 +217,7 @@ function GuestDialog({ guest, onClose, onSave }) {
 }
 
 export function WeddingGuestsPage({ userId, owners }) {
-  const document = usePlanningDocument('wedding_guests', userId, emptyGuestList, { automaticField: 'guests' });
+  const document = usePlanningDocument('wedding_guests', userId, emptyGuestList, { automaticFields: guestFields });
   const [owner, setOwner] = useState(owners[0]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -273,8 +274,8 @@ export function WeddingGuestsPage({ userId, owners }) {
       <thead><tr><th scope="col">이름 · 관계</th><th scope="col">초대 상태</th><th scope="col">예상 / 받은 금액</th><th scope="col">메모</th><th scope="col">관리</th></tr></thead>
       <tbody>{visible.map((guest) => <tr key={guest.id}>
         <th scope="row">{guest.name}{guest.relation && <small>{guest.relation}</small>}
-          {document.importPreview?.changedGuests?.has(guest.id) && <small><button type="button" className="text-button guest-draft-button"
-            onClick={() => setEditing(document.importPreview.changedGuests.get(guest.id))}>기존 임시본 확인</button></small>}
+          {document.automaticImportPreview?.changedGuests?.has(guest.id) && <small><button type="button" className="text-button guest-draft-button"
+            onClick={() => setEditing(document.automaticImportPreview.changedGuests.get(guest.id))}>기존 임시본 확인</button></small>}
         </th>
         <td><span className="guest-status" data-status={guest.status}>{statuses[guest.status]}</span></td>
         <td className="guest-amounts"><span><i>예상</i>{guest.expected ? money(parseManwon(guest.expected)) : '—'}</span><small><i>받은 금액</i>{guest.received ? money(parseManwon(guest.received)) : '—'}</small></td>

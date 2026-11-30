@@ -1306,7 +1306,7 @@ function App() {
       ) : page === 'visits' ? (
         <VisitBoard session={session} />
       ) : page === 'budget' || page === 'ledger' ? (
-        <BudgetPlanningPage key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} onOpenBudget={() => navigateToPage('budget')} />
+        <BudgetPlanningPage key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} />
       ) : page === 'guests' ? (
         <WeddingGuestsPage key={session?.user.id} userId={session?.user.id} owners={partners} />
       ) : (

@@ -49,6 +49,14 @@
 .ledger-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
 .ledger-wide { grid-column: 1 / -1; }
 .ledger-error { margin: 10px 0 0; color: #a03930; font-size: 13px; }
+.ledger-budget-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 8px 0 12px; border: 0; }
+.ledger-budget-fields legend { padding: 0; font-size: 13px; font-weight: 750; }
+.ledger-budget-gifts { gap: 5px; padding-top: 8px; }
+.ledger-gift-reference, .ledger-budget-preview { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.ledger-gift-reference { margin-top: 4px; color: #526258; font-size: 13px; }
+.ledger-budget-gifts small { color: #526258; font-size: 12px; }
+.ledger-budget-preview { padding: 9px 12px; border-radius: 6px; background: #eaf3ee; color: #16483e; font-size: 13px; }
+.ledger-budget-preview strong { font-size: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ledger-date-field .MuiIconButton-root { color: #245b50; }
 .ledger-calendar-paper.MuiPaper-root { border: 1px solid #d3e1d9; border-radius: 8px; background: #fcfdfb; color: #192820; }
 .ledger-calendar-paper .MuiDateCalendar-root { max-width: 100%; }

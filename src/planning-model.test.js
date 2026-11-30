@@ -120,9 +120,9 @@ test('extra home funds remain available while excess gifts are fully ring-fenced
   assert.equal(budget.ownBudget, 115_000_000);
 });
 
-test('wedding ledger compares split payments and refunds against the existing budget', () => {
-  const plan = { venue: '100', studio: '0', broker: '15' };
-  const withLedger = { ...plan, weddingExpenses: [
+test('wedding ledger compares split payments and refunds against its own budget', () => {
+  const plan = { venue: '500', studio: '60', broker: '15' };
+  const withLedger = { ...plan, weddingLedgerBudget: { venue: 1_000_000, studio: 0 }, weddingExpenses: [
     { category: 'venue', amount: 300_000 },
     { category: 'venue', amount: 955_500 },
     { category: 'venue', amount: 100_000, kind: 'refund' },
@@ -140,7 +140,7 @@ test('wedding ledger compares split payments and refunds against the existing bu
 
 test('honeymoon is excluded from the ledger without removing the existing budget or records', () => {
   const expense = { id: 'flight', category: 'honeymoon', amount: 150_000 };
-  const plan = { honeymoon: '50', weddingExpenses: [expense] };
+  const plan = { honeymoon: '50', weddingLedgerBudget: { honeymoon: 200_000 }, weddingExpenses: [expense] };
   const ledger = summarizeWeddingExpenses(plan);
   assert.equal(ledger.planned, 0);
   assert.equal(ledger.paid, 0);
@@ -152,22 +152,25 @@ test('honeymoon is excluded from the ledger without removing the existing budget
 });
 
 test('unconfigured wedding budget is distinct from a zero budget', () => {
-  const ledger = summarizeWeddingExpenses({ venue: '.', weddingExpenses: [{ category: 'venue', amount: 800_000 }] });
+  const ledger = summarizeWeddingExpenses({ venue: '120', studio: '80', weddingExpenses: [{ category: 'venue', amount: 800_000 }] });
   assert.equal(ledger.paid, 800_000);
   assert.equal(ledger.balance, null);
-  assert.equal(summarizeWeddingExpenses({ venue: '0' }).balance, 0);
+  assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { venue: 0 } }).balance, 0);
+  assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { giftAllocation: 0 } }).balance, 0);
 });
 
-test('guest gifts add to the ledger total but leave each expense budget and the home plan unchanged', () => {
-  const plan = { venue: '100', honeymoon: '50', extraGifts: '100', weddingExpenses: [{ category: 'venue', amount: 200_000 }] };
-  const gifts = summarizeGuestGifts([{ received: '10', expected: '20' }, { expected: '30' }, { received: '0', expected: '10' }]);
-  const summary = summarizeWeddingExpenses(plan, gifts);
+test('only the selected gift allocation adds to the separate ledger budget', () => {
+  const plan = { venue: '75', honeymoon: '50', extraGifts: '100', weddingExpenses: [{ category: 'venue', amount: 200_000 }] };
+  const settings = { venue: 1_000_000, giftAllocation: 400_000 };
+  const summary = summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings });
   assert.equal(summary.planned, 1_000_000);
-  assert.equal(summary.giftIncome, 400_000);
+  assert.equal(summary.giftAllocation, 400_000);
   assert.equal(summary.available, 1_400_000);
   assert.equal(summary.balance, 1_200_000);
   assert.equal(summary.categories[0].balance, 800_000);
-  assert.equal(summarizeWeddingExpenses({}, gifts).balance, 400_000);
+  assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { giftAllocation: 400_000 } }).balance, 400_000);
+  assert.equal(summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: { venue: 1_000_000 } }).available, 1_000_000);
+  assert.deepEqual(calculateHomeBudget(10_000_000, { ...plan, weddingLedgerBudget: settings }), calculateHomeBudget(10_000_000, plan));
 });
 
 test('imports unique drafted expenses without replacing saved records or budget amounts', () => {
@@ -178,4 +181,13 @@ test('imports unique drafted expenses without replacing saved records or budget 
   assert.equal(preview.additions, 2);
   assert.deepEqual(preview.data, { ...shared, honeymoon: '50', weddingExpenses: [...shared.weddingExpenses, balance] });
   assert.equal(previewPlanningImport('home_budget', preview.data, draft, {}).additions, 0);
+});
+
+test('imports ledger budget settings without overwriting existing settings', () => {
+  const weddingLedgerBudget = { venue: 3_500_000, giftAllocation: 200_000 };
+  const plan = { weddingLedgerBudget };
+  assert.deepEqual(previewPlanningImport('home_budget', {}, plan, {}).data, plan);
+  const preview = previewPlanningImport('home_budget', plan, { weddingLedgerBudget: { venue: 5 } }, {});
+  assert.equal(preview.additions, 0);
+  assert.deepEqual(preview.data, plan);
 });

@@ -59,7 +59,7 @@ begin
     select coalesce(a.key, b.key) as key, nullif(a.value, '') as a, nullif(b.value, '') as b
     from jsonb_each_text(coalesce(inwoong_budget, '{}')) a
     full join jsonb_each_text(coalesce(woonjung_budget, '{}')) b on a.key = b.key
-    where coalesce(a.key, b.key) <> 'weddingExpenses'
+    where coalesce(a.key, b.key) not in ('weddingExpenses', 'weddingLedgerBudget')
   ), classified as (
     select *, a is not null and b is not null and a <> b as differs from amounts
   )
@@ -78,6 +78,13 @@ begin
     where nullif(expense->>'id', '') is not null
     order by expense->>'id', drafts.source, position
   ) expenses;
+
+  if jsonb_typeof(woonjung_budget->'weddingLedgerBudget') = 'object' then
+    merged_budget := merged_budget || jsonb_build_object('weddingLedgerBudget', woonjung_budget->'weddingLedgerBudget');
+  end if;
+  if jsonb_typeof(inwoong_budget->'weddingLedgerBudget') = 'object' then
+    merged_budget := merged_budget || jsonb_build_object('weddingLedgerBudget', inwoong_budget->'weddingLedgerBudget');
+  end if;
 
   insert into public.shared_planning_documents (kind, data, budget_choices)
   values ('home_budget', merged_budget, choices)

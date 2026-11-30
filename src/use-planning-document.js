@@ -5,7 +5,16 @@ import { previewPlanningImport } from './planning-import';
 const privateTable = 'planning_documents';
 const sharedTable = 'shared_planning_documents';
 const emptyChoices = {};
+const noAutomaticFields = [];
 const pendingWrites = new Map();
+
+function pickFields(data, fields) {
+  return Object.fromEntries(fields.filter((key) => Object.hasOwn(data, key)).map((key) => [key, data[key]]));
+}
+
+function omitFields(data, fields) {
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !fields.includes(key)));
+}
 
 function sameData(left, right) {
   if (left === right) return true;
@@ -22,7 +31,7 @@ function readCache(key) {
   return null;
 }
 
-export function usePlanningDocument(kind, userId, initialData, { readOnly = false, automaticField } = {}) {
+export function usePlanningDocument(kind, userId, initialData, { readOnly = false, automaticFields = noAutomaticFields } = {}) {
   const personalKey = `asset-planning:${userId || 'local'}:${kind}`;
   const sharedKey = `asset-planning-shared:${userId}:${kind}`;
   const [scope, setScope] = useState(() => readCache(sharedKey) ? 'shared' : 'private');
@@ -134,11 +143,12 @@ export function usePlanningDocument(kind, userId, initialData, { readOnly = fals
   async function save({ automatic = false } = {}) {
     if (mode !== 'cloud' || savingRef.current || !record.dirty || conflict) return;
     const base = serverRecord.current;
-    if (automatic && base?.revision !== record.revision) {
+    if (automaticFields.length && base?.revision !== record.revision) {
       markConflict();
       return;
     }
-    const writtenData = automatic ? { ...base.data, [automaticField]: record.data[automaticField] } : record.data;
+    const writtenData = automatic ? { ...base.data, ...pickFields(record.data, automaticFields) }
+      : { ...omitFields(record.data, automaticFields), ...pickFields(base?.data ?? {}, automaticFields) };
     savingRef.current = true;
     setSaving(true);
     setMessage('');
@@ -161,7 +171,7 @@ export function usePlanningDocument(kind, userId, initialData, { readOnly = fals
           return {
             ...current, revision: data.revision,
             dirty: !sameData(current.data, writtenData),
-            autoPending: current.autoPending && !sameData(current.data[automaticField], writtenData[automaticField]),
+            autoPending: current.autoPending && automaticFields.some((key) => !sameData(current.data[key], writtenData[key])),
           };
         }
         // A tab change can unmount this hook before the write completes.
@@ -207,25 +217,29 @@ export function usePlanningDocument(kind, userId, initialData, { readOnly = fals
   }
 
   const legacyDraft = mode === 'cloud' && scope === 'shared' ? previousDraft : null;
-  const importPreview = legacyDraft && !readOnly ? previewPlanningImport(kind, record.data, legacyDraft, budgetChoices) : null;
-  function previewAutomaticImport(current) {
-    return previewPlanningImport(kind, { [automaticField]: current[automaticField] }, { [automaticField]: legacyDraft[automaticField] }, emptyChoices);
+  function previewManualImport(current) {
+    return previewPlanningImport(kind, current, omitFields(legacyDraft, automaticFields), budgetChoices);
   }
-  const automaticImportPreview = legacyDraft && automaticField && !readOnly ? previewAutomaticImport(record.data) : null;
+  const importPreview = legacyDraft && !readOnly ? previewManualImport(record.data) : null;
+  function previewAutomaticImport(current) {
+    return previewPlanningImport(kind, pickFields(current, automaticFields), pickFields(legacyDraft, automaticFields), emptyChoices);
+  }
+  const automaticImportPreview = legacyDraft && automaticFields.length && !readOnly ? previewAutomaticImport(record.data) : null;
   function importDraft({ automatic = false } = {}) {
     const preview = automatic ? automaticImportPreview : importPreview;
     if (!preview?.additions) return;
     update((current) => automatic
       ? { ...current, ...previewAutomaticImport(current).data }
-      : previewPlanningImport(kind, current, legacyDraft, budgetChoices).data, { automatic });
+      : previewManualImport(current).data, { automatic });
   }
 
   useEffect(() => {
-    if (!readOnly && automaticField && record.autoPending && mode === 'cloud' && !saving && !conflict && !autoSaveFailed) {
+    if (!readOnly && automaticFields.length && record.autoPending && mode === 'cloud' && !saving && !conflict && !autoSaveFailed) {
       save({ automatic: true });
     }
-  }, [readOnly, automaticField, record, mode, saving, conflict, autoSaveFailed]);
+  }, [readOnly, automaticFields, record, mode, saving, conflict, autoSaveFailed]);
 
-  const automaticDirty = automaticField && record.dirty && (record.autoPending || !sameData(record.data[automaticField], serverRecord.current?.data[automaticField]));
-  return { data: record.data, dirty: record.dirty, mode, scope, saving, message, conflict, localError, automaticDirty, autoPending: record.autoPending, autoSaveFailed, update, save, reloadSaved, budgetChoices, legacyDraft, importPreview, automaticImportPreview, importDraft };
+  const automaticDirty = automaticFields.length > 0 && record.dirty && (record.autoPending || automaticFields.some((key) => !sameData(record.data[key], serverRecord.current?.data[key])));
+  const manualDirty = record.dirty && (!automaticFields.length || !sameData(omitFields(record.data, automaticFields), omitFields(serverRecord.current?.data ?? {}, automaticFields)));
+  return { data: record.data, dirty: manualDirty, mode, scope, saving, message, conflict, localError, automaticDirty, autoPending: record.autoPending, autoSaveFailed, update, save, reloadSaved, budgetChoices, legacyDraft, importPreview, automaticImportPreview, importDraft };
 }

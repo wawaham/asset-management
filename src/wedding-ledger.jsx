@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { MenuItem, TextField } from '@mui/material';
-import { ArrowUpRight, Pencil, Plus, ReceiptText, Search, Trash2, Undo2 } from 'lucide-react';
+import { Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
 import { HomeBudgetPage, money, PlanningStorage } from './planning-pages';
 import { summarizeGuestGifts, summarizeWeddingExpenses, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
@@ -8,8 +8,10 @@ import './wedding-ledger.css';
 
 const emptyBudget = {};
 const emptyGuestList = { guests: [] };
+const ledgerFields = ['weddingExpenses', 'weddingLedgerBudget'];
 const categoryNames = Object.fromEntries(weddingLedgerItems);
 const ExpenseForm = lazy(() => import('./wedding-expense-form'));
+const WeddingBudgetForm = lazy(() => import('./wedding-budget-form'));
 
 function today() {
   const date = new Date();
@@ -43,9 +45,10 @@ function BudgetBreakdown({ summary }) {
   );
 }
 
-function WeddingLedgerPage({ document, userId, onOpenBudget }) {
+function WeddingLedgerPage({ document, userId }) {
   const guestDocument = usePlanningDocument('wedding_guests', userId, emptyGuestList, { readOnly: true });
   const [editor, setEditor] = useState(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const [deleted, setDeleted] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -55,7 +58,8 @@ function WeddingLedgerPage({ document, userId, onOpenBudget }) {
 
   const records = weddingLedgerExpenses(document.data);
   const gifts = summarizeGuestGifts(guestDocument.data.guests);
-  const summary = summarizeWeddingExpenses(document.data, gifts);
+  const summary = summarizeWeddingExpenses(document.data);
+  const giftsOffline = guestDocument.mode === 'offline';
   const months = [...new Set(records.map(({ date }) => date.slice(0, 7)))].sort().reverse();
   const activeMonth = months.includes(month) ? month : 'all';
   const needle = query.trim().toLocaleLowerCase('ko-KR');
@@ -67,6 +71,11 @@ function WeddingLedgerPage({ document, userId, onOpenBudget }) {
 
   function updateRecords(updater) {
     document.update((current) => ({ ...current, weddingExpenses: updater(weddingExpenses(current)) }), { automatic: true });
+  }
+
+  function saveBudget(settings) {
+    document.update((current) => ({ ...current, weddingLedgerBudget: settings }), { automatic: true });
+    setBudgetOpen(false);
   }
 
   function addExpense() {
@@ -97,18 +106,18 @@ function WeddingLedgerPage({ document, userId, onOpenBudget }) {
     <section className="planning-view ledger-view" aria-label="결혼 가계부">
       <section className="ledger-summary" aria-labelledby="ledger-summary-title">
         <header className="ledger-head">
-          <div><h2 id="ledger-summary-title">결혼 예산</h2><p>내 집 예산에 입력한 금액 기준</p></div>
-          <button type="button" className="secondary-button" onClick={onOpenBudget}>내 집 예산 <ArrowUpRight size={16} /></button>
+          <h2 id="ledger-summary-title">결혼 예산</h2>
+          <button type="button" className={summary.balance === null ? 'primary-button' : 'secondary-button'} onClick={() => setBudgetOpen(true)}><SlidersHorizontal size={16} /> 예산 설정</button>
         </header>
         <dl className="ledger-totals">
-          <div><dt>축의금 포함 예산</dt><dd>{summary.balance !== null ? money(summary.available) : <span className="ledger-muted">미설정</span>}</dd></div>
+          <div><dt>사용 가능 예산</dt><dd>{summary.balance !== null ? money(summary.available) : <span className="ledger-muted">미설정</span>}</dd></div>
           <div><dt>실제 지출</dt><dd>{money(summary.paid)}</dd></div>
           <div><dt>남은 예산</dt><dd><Balance value={summary.balance} /></dd></div>
         </dl>
         <div className="ledger-funding">
-          <span>기본 결혼 예산 <strong>{summary.budgetCount ? money(summary.planned) : '미설정'}</strong></span>
-          <span className="ledger-gift-amount"><strong>+ {money(summary.giftIncome)}</strong> 축의금</span>
-          <small>{guestDocument.mode === 'offline' ? '축의 명단 연결 실패 · 이 기기 기록 기준' : `받은 ${money(gifts.received)} · 예상 ${money(gifts.expected)}`}</small>
+          <span>계획 예산 <strong>{summary.budgetCount ? money(summary.planned) : '미설정'}</strong></span>
+          <span className="ledger-gift-amount">사용할 축의금 <strong>{summary.giftAllocation === null ? '미설정' : `+ ${money(summary.giftAllocation)}`}</strong></span>
+          <small>{giftsOffline ? '축의명단 연결 실패' : `축의명단 합계 ${money(gifts.received + gifts.expected)} (참고)`}</small>
         </div>
         <BudgetBreakdown summary={summary} />
       </section>
@@ -146,16 +155,18 @@ function WeddingLedgerPage({ document, userId, onOpenBudget }) {
           </li>)}
         </ul> : <div className="ledger-empty"><ReceiptText size={24} /><strong>{records.length ? '조건에 맞는 지출이 없습니다.' : '아직 기록된 지출이 없습니다.'}</strong></div>}
       </section>
-      {editor && <Suspense fallback={<p role="status">지출 기록을 여는 중입니다.</p>}>
-        <ExpenseForm entry={editor} onCommit={commit} onClose={() => setEditor(null)} />
-      </Suspense>}
+      <Suspense fallback={<p role="status">입력창을 여는 중입니다.</p>}>
+        {editor && <ExpenseForm entry={editor} onCommit={commit} onClose={() => setEditor(null)} />}
+        {budgetOpen && <WeddingBudgetForm settings={document.data.weddingLedgerBudget} gifts={gifts} guestsOffline={giftsOffline}
+          onSave={saveBudget} onClose={() => setBudgetOpen(false)} />}
+      </Suspense>
     </section>
   );
 }
 
-export function BudgetPlanningPage({ page, userId, onOpenBudget, ...budgetProps }) {
-  const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticField: 'weddingExpenses' });
+export function BudgetPlanningPage({ page, userId, ...budgetProps }) {
+  const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticFields: ledgerFields });
   return page === 'ledger'
-    ? <WeddingLedgerPage document={document} userId={userId} onOpenBudget={onOpenBudget} />
+    ? <WeddingLedgerPage document={document} userId={userId} />
     : <HomeBudgetPage {...budgetProps} document={document} userId={userId} />;
 }

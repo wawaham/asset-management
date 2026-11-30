@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dialog, InputAdornment, MenuItem, TextField } from '@mui/material';
+import { Dialog, MenuItem, TextField } from '@mui/material';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -7,8 +7,8 @@ import { koKR } from '@mui/x-date-pickers/locales';
 import dayjs from 'dayjs';
 import 'dayjs/locale/ko';
 import { CalendarDays, X } from 'lucide-react';
-import { NumericFormat } from 'react-number-format';
 import { weddingLedgerItems } from './planning-model';
+import { WeddingWonField } from './wedding-won-field';
 
 const calendarPaper = { className: 'ledger-calendar-paper' };
 const calendarText = koKR.components.MuiLocalizationProvider.defaultProps.localeText;
@@ -62,10 +62,7 @@ export default function ExpenseForm({ entry, onCommit, onClose }) {
           <TextField select size="small" label="구분" value={draft.kind} onChange={input('kind')}>
             <MenuItem value="charge">결제</MenuItem><MenuItem value="refund">환불</MenuItem>
           </TextField>
-          <NumericFormat customInput={TextField} size="small" required label="금액" value={draft.amount} valueIsNumericString
-            thousandSeparator="," allowNegative={false} decimalScale={0} isAllowed={({ value }) => value.length <= 12}
-            onValueChange={({ value }) => set('amount', value)}
-            slotProps={{ htmlInput: { inputMode: 'numeric' }, input: { endAdornment: <InputAdornment position="end">원</InputAdornment> } }} />
+          <WeddingWonField required label="금액" value={draft.amount} onValueChange={(value) => set('amount', value)} />
           <TextField className="ledger-wide" size="small" multiline minRows={2} maxRows={5} label="메모 (선택)" value={draft.note} onChange={input('note')}
             placeholder="예: 잔금 납부일, 결제한 사람" slotProps={{ htmlInput: { maxLength: 400 } }} />
         </div>
