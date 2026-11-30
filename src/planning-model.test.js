@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts } from './planning-model.js';
+import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeWeddingExpenses } from './planning-model.js';
+import { previewPlanningImport } from './planning-import.js';
 
 test('subtracts every expense group and reserve before adding the planned mortgage', () => {
   const budget = calculateHomeBudget(400_000_000, {
@@ -117,4 +118,39 @@ test('extra home funds remain available while excess gifts are fully ring-fenced
   assert.equal(budget.weddingOwnCost, 0);
   assert.equal(budget.giftReserve, 20_000_000);
   assert.equal(budget.ownBudget, 115_000_000);
+});
+
+test('wedding ledger compares split payments and refunds against the existing budget', () => {
+  const plan = { venue: '100', studio: '0', honeymoon: '40', broker: '15' };
+  const withLedger = { ...plan, weddingExpenses: [
+    { category: 'venue', amount: 300_000 },
+    { category: 'venue', amount: 955_500 },
+    { category: 'venue', amount: 100_000, kind: 'refund' },
+    { category: 'weddingExtra', amount: 8_500 },
+    { category: 'studio', amount: 36_000 },
+  ] };
+  const ledger = summarizeWeddingExpenses(withLedger);
+  assert.equal(ledger.planned, 1_400_000);
+  assert.equal(ledger.paid, 1_200_000);
+  assert.equal(ledger.balance, 200_000);
+  assert.equal(ledger.budgetCount, 3);
+  assert.deepEqual(ledger.categories.map(({ balance }) => balance), [-155_500, -36_000, null, 400_000]);
+  assert.deepEqual(calculateHomeBudget(10_000_000, withLedger), calculateHomeBudget(10_000_000, plan));
+});
+
+test('unconfigured wedding budget is distinct from a zero budget', () => {
+  const ledger = summarizeWeddingExpenses({ venue: '.', weddingExpenses: [{ category: 'venue', amount: 800_000 }] });
+  assert.equal(ledger.paid, 800_000);
+  assert.equal(ledger.balance, null);
+  assert.equal(summarizeWeddingExpenses({ venue: '0' }).balance, 0);
+});
+
+test('imports unique drafted expenses without replacing saved records or budget amounts', () => {
+  const shared = { venue: '100', weddingExpenses: [{ id: 'deposit', amount: 13_600 }] };
+  const balance = { id: 'balance', amount: 489_000 };
+  const draft = { venue: '200', honeymoon: '50', weddingExpenses: [{ id: 'deposit', amount: 3 }, balance, balance, {}] };
+  const preview = previewPlanningImport('home_budget', shared, draft, {});
+  assert.equal(preview.additions, 2);
+  assert.deepEqual(preview.data, { ...shared, honeymoon: '50', weddingExpenses: [...shared.weddingExpenses, balance] });
+  assert.equal(previewPlanningImport('home_budget', preview.data, draft, {}).additions, 0);
 });

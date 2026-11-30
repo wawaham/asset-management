@@ -47,7 +47,8 @@ import {
 } from 'lucide-react';
 import { supabase, isSupabaseReady } from './supabase';
 import { getAssetMonthContext } from './asset-months';
-import { HomeBudgetPage, WeddingGuestsPage } from './planning-pages';
+import { WeddingGuestsPage } from './planning-pages';
+import { BudgetPlanningPage } from './wedding-ledger';
 import './styles.css';
 
 const partners = ['인웅', '운정'];
@@ -845,6 +846,7 @@ function App() {
     visits: '임장 노트',
     tips: '부동산 꿀팁',
     budget: '내 집 예산',
+    ledger: '결혼 가계부',
     guests: '축의 명단',
   };
 
@@ -1125,6 +1127,9 @@ function App() {
             <button className={page === 'budget' ? 'active' : ''} aria-current={page === 'budget' ? 'page' : undefined} onClick={() => navigateToPage('budget')}>
               <House size={16} /> 내 집 예산
             </button>
+            <button className={page === 'ledger' ? 'active' : ''} aria-current={page === 'ledger' ? 'page' : undefined} onClick={() => navigateToPage('ledger')}>
+              <ReceiptText size={16} /> 결혼 가계부
+            </button>
             <button className={page === 'guests' ? 'active' : ''} aria-current={page === 'guests' ? 'page' : undefined} onClick={() => navigateToPage('guests')}>
               <Heart size={16} /> 축의 명단
             </button>
@@ -1300,8 +1305,8 @@ function App() {
         <LtvCalculator />
       ) : page === 'visits' ? (
         <VisitBoard session={session} />
-      ) : page === 'budget' ? (
-        <HomeBudgetPage key={session?.user.id} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} />
+      ) : page === 'budget' || page === 'ledger' ? (
+        <BudgetPlanningPage key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} onOpenBudget={() => navigateToPage('budget')} />
       ) : page === 'guests' ? (
         <WeddingGuestsPage key={session?.user.id} userId={session?.user.id} owners={partners} />
       ) : (

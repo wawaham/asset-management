@@ -6,12 +6,11 @@ import { usePlanningDocument } from './use-planning-document';
 import './planning.css';
 
 const won = new Intl.NumberFormat('ko-KR');
-const money = (value) => `${won.format(value)}원`;
+export const money = (value) => `${won.format(value)}원`;
 const statuses = {
   uncontacted: '연락 전', invited: '초대 완료', attending: '참석 예정', declined: '불참',
 };
 const blankGuest = { name: '', relation: '', status: 'uncontacted', expected: '', received: '', memo: '' };
-const emptyBudget = {};
 const emptyGuestList = { guests: [] };
 const guestOrders = {
   registered: '등록순', name: '이름 가나다순', relation: '관계 가나다순',
@@ -31,7 +30,7 @@ function MoneyInput({ label, value, onChange, id }) {
   );
 }
 
-function PlanningStorage({ document }) {
+export function PlanningStorage({ document }) {
   const { mode, scope, localError, dirty, saving, message, save, conflict, reloadSaved, importPreview, importDraft } = document;
   const shared = scope === 'shared';
   const status = localError ? '브라우저에 저장하지 못했습니다.' : {
@@ -57,8 +56,7 @@ function PlanningStorage({ document }) {
   );
 }
 
-export function HomeBudgetPage({ userId, assetTotal, assetMonth, assetLoading }) {
-  const document = usePlanningDocument('home_budget', userId, emptyBudget);
+export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, assetLoading }) {
   const guestDocument = usePlanningDocument('wedding_guests', userId, emptyGuestList, { readOnly: true });
   const plan = document.data;
   const updateAmount = (key, value) => document.update((current) => ({ ...current, [key]: value }));

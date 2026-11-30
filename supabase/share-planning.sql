@@ -59,12 +59,25 @@ begin
     select coalesce(a.key, b.key) as key, nullif(a.value, '') as a, nullif(b.value, '') as b
     from jsonb_each_text(coalesce(inwoong_budget, '{}')) a
     full join jsonb_each_text(coalesce(woonjung_budget, '{}')) b on a.key = b.key
+    where coalesce(a.key, b.key) <> 'weddingExpenses'
   ), classified as (
     select *, a is not null and b is not null and a <> b as differs from amounts
   )
   select coalesce(jsonb_object_agg(key, coalesce(a, b)) filter (where not differs and coalesce(a, b) is not null), '{}'),
          coalesce(jsonb_object_agg(key, jsonb_build_array(a, b)) filter (where differs), '{}')
   into merged_budget, choices from classified;
+
+  select merged_budget || jsonb_build_object('weddingExpenses', coalesce(jsonb_agg(expense order by source, position), '[]'))
+  into merged_budget
+  from (
+    select distinct on (expense->>'id') expense, drafts.source, position
+    from (values (1, inwoong_budget), (2, woonjung_budget)) as drafts(source, data)
+    cross join lateral jsonb_array_elements(
+      case when jsonb_typeof(data->'weddingExpenses') = 'array' then data->'weddingExpenses' else '[]' end
+    ) with ordinality as entries(expense, position)
+    where nullif(expense->>'id', '') is not null
+    order by expense->>'id', drafts.source, position
+  ) expenses;
 
   insert into public.shared_planning_documents (kind, data, budget_choices)
   values ('home_budget', merged_budget, choices)

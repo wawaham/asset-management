@@ -1,3 +1,8 @@
+export const weddingBudgetItems = [
+  ['venue', '예식장 · 식대'], ['studio', '스드메 · 본식 촬영'],
+  ['weddingExtra', '예물 · 혼주 · 기타 결혼비'], ['honeymoon', '신혼여행'],
+];
+
 export const budgetGroups = [
   { id: 'purchase', label: '아파트 매수 부대비용', items: [
     ['tax', '취득세 · 부가세목', '감면이 적용된다면 적용 후 금액', 'https://etax.seoul.go.kr/jsp/CtView.jsp?ctPage=%2Finfo%2FTaxinLife01.html'],
@@ -7,10 +12,7 @@ export const budgetGroups = [
     ['registration', '인지대 · 등기 · 대출 부대비용'],
     ['purchaseExtra', '기타 매수비'],
   ] },
-  { id: 'wedding', label: '결혼 · 신혼여행', items: [
-    ['venue', '예식장 · 식대'], ['studio', '스드메 · 본식 촬영'],
-    ['weddingExtra', '예물 · 혼주 · 기타 결혼비'], ['honeymoon', '신혼여행'],
-  ] },
+  { id: 'wedding', label: '결혼 · 신혼여행', items: weddingBudgetItems },
   { id: 'move', label: '입주 · 신혼 살림', items: [
     ['appliances', '가전'], ['furniture', '가구 · 생활용품'],
     ['repair', '수리 · 인테리어'], ['moving', '이사 · 입주청소'],
@@ -20,6 +22,31 @@ export const budgetGroups = [
 export function parseManwon(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.round(Math.min(number, 1e9) * 10000) : 0;
+}
+
+export function weddingExpenses(plan) {
+  return Array.isArray(plan.weddingExpenses) ? plan.weddingExpenses : [];
+}
+
+export function weddingExpenseAmount(entry) {
+  return entry.kind === 'refund' ? -entry.amount : entry.amount;
+}
+
+export function summarizeWeddingExpenses(plan) {
+  const paidByCategory = new Map();
+  for (const entry of weddingExpenses(plan)) {
+    paidByCategory.set(entry.category, (paidByCategory.get(entry.category) ?? 0) + weddingExpenseAmount(entry));
+  }
+  const categories = weddingBudgetItems.map(([id, label]) => {
+    const planned = parseManwon(plan[id]);
+    const paid = paidByCategory.get(id) ?? 0;
+    const hasBudget = /\d/.test(String(plan[id] ?? ''));
+    return { id, label, planned, paid, balance: hasBudget ? planned - paid : null };
+  });
+  const planned = categories.reduce((sum, item) => sum + item.planned, 0);
+  const paid = categories.reduce((sum, item) => sum + item.paid, 0);
+  const budgetCount = categories.filter(({ balance }) => balance !== null).length;
+  return { categories, planned, paid, budgetCount, balance: budgetCount ? planned - paid : null };
 }
 
 const koreanOrder = new Intl.Collator('ko-KR', { numeric: true, sensitivity: 'base' });

@@ -195,6 +195,8 @@ h2 {
 .page-tabs {
   position: relative;
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 4px;
   padding: 4px;
   border: 1px solid rgba(24, 32, 27, 0.08);
@@ -231,6 +233,11 @@ h2 {
   .page-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .page-tabs button { min-width: 0; padding: 4px; font-size: 12px; }
   .page-tabs button svg { flex: none; }
+}
+
+@media (max-width: 360px) {
+  .page-tabs button { gap: 4px; padding-inline: 2px; font-size: 11px; }
+  .page-tabs button svg { width: 14px; }
 }
 
 .month-control input {
