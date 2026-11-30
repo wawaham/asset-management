@@ -36,8 +36,9 @@ function BudgetRow({ category: { label, cash, gift, planned, paid, balance } }) 
       </div>
       <div><span className="ledger-small-label">현금 계획</span>{cash === null ? <span className="ledger-muted">-</span> : money(cash)}</div>
       <div><span className="ledger-small-label">축의금 배정</span>{gift === null ? <span className="ledger-muted">-</span> : money(gift)}</div>
+      <div className="ledger-category-total"><span className="ledger-small-label">계획 합계</span>{balance === null ? <span className="ledger-muted">-</span> : money(planned)}</div>
       <div><span className="ledger-small-label">실제 지출</span>{money(paid)}</div>
-      <div><span className="ledger-small-label">남은 예산</span><Balance value={balance} /></div>
+      <div><span className="ledger-small-label">남은 계획</span><Balance value={balance} /></div>
     </div>
   );
 }
@@ -50,7 +51,7 @@ function BudgetBreakdown({ categories }) {
   }
   return (
     <div className="ledger-breakdown" aria-label="항목별 예산과 실제 지출">
-      <div className="ledger-budget-row ledger-column-head" aria-hidden="true"><span>항목</span><span>현금 계획</span><span>축의금 배정</span><span>실제 지출</span><span>남은 계획</span></div>
+      <div className="ledger-budget-row ledger-column-head" aria-hidden="true"><span>항목</span><span>현금 계획</span><span>축의금 배정</span><span className="ledger-category-total">계획 합계</span><span>실제 지출</span><span>남은 계획</span></div>
       {visible.map((category) => <BudgetRow key={category.id} category={category} />)}
       {unconfigured.length > 0 && <details className="ledger-budget-disclosure">
         <summary>미설정 항목 {unconfigured.length}개 <ChevronDown size={16} /></summary>
@@ -122,7 +123,7 @@ function WeddingLedgerPage({ document, userId }) {
     <section className="planning-view ledger-view" aria-label="결혼 가계부">
       <section className="ledger-summary" aria-labelledby="ledger-summary-title">
         <header className="ledger-head">
-          <div><h2 id="ledger-summary-title">결혼 예산</h2><p>총 재원 <strong>{money(summary.cashPlan + funding.pool)}</strong></p></div>
+          <h2 id="ledger-summary-title">결혼 예산</h2>
           <button type="button" className={funding.allocated ? 'secondary-button' : 'primary-button'} onClick={() => setBudgetOpen(true)}><SlidersHorizontal size={16} /> 축의금 배정</button>
         </header>
         <div className="ledger-funding" aria-label="결혼 예산 재원">
@@ -137,6 +138,7 @@ function WeddingLedgerPage({ document, userId }) {
           </div>
         </div>
         <dl className="ledger-totals">
+          <div className="ledger-total-funds"><dt>총 재원</dt><dd>{money(summary.cashPlan + funding.pool)}</dd></div>
           <div><dt>계획 예산 합계</dt><dd>{summary.budgetCount ? money(summary.planned) : <span className="ledger-muted">미설정</span>}</dd></div>
           <div><dt>실제 지출</dt><dd>{money(summary.paid)}</dd></div>
           <div><dt>남은 계획 예산</dt><dd><Balance value={summary.balance} /></dd></div>
