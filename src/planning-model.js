@@ -19,6 +19,7 @@ export const weddingLedgerGroups = [
 
 export const weddingLedgerItems = weddingLedgerGroups.flatMap(({ items }) => items);
 const weddingLedgerCategories = new Set(weddingLedgerItems.map(([id]) => id));
+const weddingCashCategories = new Set(weddingBudgetItems.filter(([id]) => id !== 'honeymoon').map(([id]) => id));
 
 export const budgetGroups = [
   { id: 'purchase', label: '아파트 매수 부대비용', items: [
@@ -53,26 +54,34 @@ export function weddingExpenseAmount(entry) {
   return entry.kind === 'refund' ? -entry.amount : entry.amount;
 }
 
-export function summarizeWeddingExpenses(plan) {
-  const settings = plan.weddingLedgerBudget ?? {};
+function ledgerWon(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+export function summarizeWeddingGiftAllocations(allocations, { received, expected }) {
+  const allocated = weddingLedgerItems.reduce((sum, [id]) => sum + (ledgerWon(allocations?.[id]) ?? 0), 0);
+  const pool = received + expected;
+  return { pool, allocated, unallocated: pool - allocated, expectedUsed: Math.min(expected, Math.max(0, allocated - received)) };
+}
+
+export function summarizeWeddingExpenses(plan, homePlan = plan) {
   const paidByCategory = new Map();
   for (const entry of weddingLedgerExpenses(plan)) {
     paidByCategory.set(entry.category, (paidByCategory.get(entry.category) ?? 0) + weddingExpenseAmount(entry));
   }
   const categories = weddingLedgerItems.map(([id, label]) => {
-    const hasBudget = Number.isSafeInteger(settings[id]) && settings[id] >= 0;
-    const planned = hasBudget ? settings[id] : 0;
+    const source = weddingCashCategories.has(id) ? homePlan[id] : null;
+    const cash = /\d/.test(String(source ?? '')) ? parseManwon(source) : null;
+    const gift = ledgerWon(plan.weddingGiftAllocations?.[id]);
+    const planned = (cash ?? 0) + (gift ?? 0);
     const paid = paidByCategory.get(id) ?? 0;
-    return { id, label, planned, paid, hasRecords: paidByCategory.has(id), balance: hasBudget ? planned - paid : null };
+    return { id, label, cash, gift, planned, paid, hasRecords: paidByCategory.has(id), balance: cash !== null || gift !== null ? planned - paid : null };
   });
+  const cashPlan = categories.reduce((sum, item) => sum + (item.cash ?? 0), 0);
   const planned = categories.reduce((sum, item) => sum + item.planned, 0);
   const paid = categories.reduce((sum, item) => sum + item.paid, 0);
   const budgetCount = categories.filter(({ balance }) => balance !== null).length;
-  return { categories, planned, paid, budgetCount, balance: budgetCount ? planned - paid : null };
-}
-
-export function summarizeWeddingFunding(planned, { received, expected }) {
-  return { receivedBalance: received - planned, projectedBalance: received + expected - planned };
+  return { categories, cashPlan, planned, paid, budgetCount, balance: budgetCount ? planned - paid : null };
 }
 
 const koreanOrder = new Intl.Collator('ko-KR', { numeric: true, sensitivity: 'base' });

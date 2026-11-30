@@ -17,12 +17,17 @@
 .ledger-totals dd { margin: 5px 0 0; color: #16483e; font-size: 25px; font-weight: 850; }
 .ledger-totals dd, .ledger-budget-row, .ledger-entry-amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ledger-muted { color: var(--plan-muted); font-size: 0.85em; }
-.ledger-funding { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 18px; border-bottom: 1px solid var(--plan-line); color: var(--plan-muted); font-size: 13px; overflow-wrap: anywhere; }
+.ledger-funding { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--plan-line); color: var(--plan-muted); font-size: 13px; overflow-wrap: anywhere; }
+.ledger-funding-source { padding: 11px 18px; }
+.ledger-funding-source + .ledger-funding-source { border-inline-start: 1px solid var(--plan-line); background: #f7f4eb; }
+.ledger-funding-source dl { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0; }
+.ledger-funding-source dt { font-weight: 750; }
+.ledger-funding-source dd { margin: 0; color: var(--plan-ink); font-size: 19px; font-weight: 850; font-variant-numeric: tabular-nums; }
 .ledger-funding strong { font-variant-numeric: tabular-nums; }
-.ledger-gift-amount { color: #82501d; }
-.ledger-funding small { flex: 1 1 auto; font-size: 12px; }
-.ledger-view span[data-over="true"] { color: var(--ledger-over); }
-.ledger-budget-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.8fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 10px 18px; min-height: 54px; padding: 10px 18px; border-bottom: 1px solid var(--plan-line); font-size: 14px; }
+.ledger-funding-source .ledger-gift-amount { color: #82501d; }
+.ledger-funding small { display: block; margin-top: 3px; font-size: 12px; }
+.ledger-view [data-over="true"]:not(progress) { color: var(--ledger-over); }
+.ledger-budget-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.8fr) repeat(4, minmax(0, 1fr)); align-items: center; gap: 10px 18px; min-height: 54px; padding: 10px 18px; border-bottom: 1px solid var(--plan-line); font-size: 14px; }
 .ledger-budget-row > :not(:first-child) { text-align: right; }
 .ledger-budget-disclosure summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 8px 18px; border-bottom: 1px solid var(--plan-line); color: var(--plan-accent); background: #f4f7f3; font-size: 13px; font-weight: 750; cursor: pointer; list-style: none; }
 .ledger-budget-disclosure summary::-webkit-details-marker { display: none; }
@@ -63,6 +68,16 @@
 .ledger-budget-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 8px 12px; border-radius: 6px; background: #f2f5f1; color: #526258; font-size: 12px; }
 .ledger-budget-sources > div { min-width: 0; }
 .ledger-budget-sources dd { margin: 3px 0 0; color: #233a31; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ledger-budget-sources small { display: block; margin-top: 3px; font-size: 11px; }
+.ledger-budget-sources :is(dt, small), .ledger-funding-source :is(dt, small) { word-break: keep-all; }
+.ledger-budget-sources > div + div { padding-inline-start: 8px; border-inline-start: 1px solid #dce5de; }
+.ledger-allocation-field { display: grid; align-content: start; gap: 4px; }
+.ledger-allocation-field .MuiFormControl-root { min-width: 0; }
+.ledger-allocation-field small, .ledger-previous-plan { color: #526258; font-size: 12px; }
+.ledger-previous-plan summary { width: fit-content; cursor: pointer; }
+.ledger-previous-plan dl { display: grid; gap: 5px; margin: 8px 0 0; }
+.ledger-previous-plan dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.ledger-previous-plan dd { margin: 0; font-weight: 750; }
 .ledger-budget-offline { margin: -8px 0 0; color: #526258; font-size: 12px; }
 .ledger-budget-footer { flex: none; padding: 10px 18px 14px; border-top: 1px solid #dce8df; }
 .ledger-budget-footer .guest-dialog-actions { margin-top: 10px; }
@@ -88,11 +103,11 @@
 .ledger-calendar-paper .MuiDialogActions-root .MuiButton-root { color: #1d5e50; font-weight: 750; }
 
 @media (max-width: 620px) {
-  .ledger-head, .ledger-funding, .ledger-budget-disclosure summary, .ledger-journal .plan-storage { padding-inline: 12px; }
+  .ledger-head, .ledger-funding-source, .ledger-budget-disclosure summary, .ledger-journal .plan-storage { padding-inline: 12px; }
   .ledger-head h2 { font-size: 17px; }
   .ledger-totals > div { padding: 12px 8px; }
   .ledger-totals dd { font-size: 16px; }
-  .ledger-budget-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-inline: 12px; font-size: 13px; }
+  .ledger-budget-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-inline: 12px; font-size: 13px; }
   .ledger-budget-row > :not(:first-child) { text-align: left; }
   .ledger-column-head { display: none; }
   .ledger-category { grid-column: 1 / -1; }
@@ -115,6 +130,8 @@
 
 @media (max-width: 430px) {
   .ledger-form-grid, .ledger-budget-fields { grid-template-columns: minmax(0, 1fr); }
+  .ledger-budget-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger-funding-source dd { font-size: 16px; }
   .ledger-budget-dialog.MuiDialog-paper { margin: 12px; width: calc(100% - 24px); max-height: calc(100% - 24px); }
   .ledger-calendar-paper.MuiDialog-paper { margin: 10px; max-width: calc(100% - 20px); }
 }

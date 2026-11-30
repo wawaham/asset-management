@@ -241,5 +241,5 @@ export function usePlanningDocument(kind, userId, initialData, { readOnly = fals
 
   const automaticDirty = automaticFields.length > 0 && record.dirty && (record.autoPending || automaticFields.some((key) => !sameData(record.data[key], serverRecord.current?.data[key])));
   const manualDirty = record.dirty && (!automaticFields.length || !sameData(omitFields(record.data, automaticFields), omitFields(serverRecord.current?.data ?? {}, automaticFields)));
-  return { data: record.data, dirty: manualDirty, mode, scope, saving, message, conflict, localError, automaticDirty, autoPending: record.autoPending, autoSaveFailed, update, save, reloadSaved, budgetChoices, legacyDraft, importPreview, automaticImportPreview, importDraft };
+  return { data: record.data, savedData: serverRecord.current?.data ?? record.data, dirty: manualDirty, mode, scope, saving, message, conflict, localError, automaticDirty, autoPending: record.autoPending, autoSaveFailed, update, save, reloadSaved, budgetChoices, legacyDraft, importPreview, automaticImportPreview, importDraft };
 }

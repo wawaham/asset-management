@@ -37,6 +37,7 @@ declare
   woonjung_budget jsonb;
   merged_budget jsonb;
   choices jsonb;
+  ledger_key text;
 begin
   select id into strict inwoong_id from auth.users where lower(email) = lower(trim(inwoong_email));
   select id into strict woonjung_id from auth.users where lower(email) = lower(trim(woonjung_email));
@@ -59,7 +60,7 @@ begin
     select coalesce(a.key, b.key) as key, nullif(a.value, '') as a, nullif(b.value, '') as b
     from jsonb_each_text(coalesce(inwoong_budget, '{}')) a
     full join jsonb_each_text(coalesce(woonjung_budget, '{}')) b on a.key = b.key
-    where coalesce(a.key, b.key) not in ('weddingExpenses', 'weddingLedgerBudget')
+    where coalesce(a.key, b.key) not in ('weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations')
   ), classified as (
     select *, a is not null and b is not null and a <> b as differs from amounts
   )
@@ -79,12 +80,13 @@ begin
     order by expense->>'id', drafts.source, position
   ) expenses;
 
-  if jsonb_typeof(woonjung_budget->'weddingLedgerBudget') = 'object' then
-    merged_budget := merged_budget || jsonb_build_object('weddingLedgerBudget', woonjung_budget->'weddingLedgerBudget');
-  end if;
-  if jsonb_typeof(inwoong_budget->'weddingLedgerBudget') = 'object' then
-    merged_budget := merged_budget || jsonb_build_object('weddingLedgerBudget', inwoong_budget->'weddingLedgerBudget');
-  end if;
+  foreach ledger_key in array array['weddingLedgerBudget', 'weddingGiftAllocations'] loop
+    if jsonb_typeof(inwoong_budget->ledger_key) = 'object' then
+      merged_budget := merged_budget || jsonb_build_object(ledger_key, inwoong_budget->ledger_key);
+    elsif jsonb_typeof(woonjung_budget->ledger_key) = 'object' then
+      merged_budget := merged_budget || jsonb_build_object(ledger_key, woonjung_budget->ledger_key);
+    end if;
+  end loop;
 
   insert into public.shared_planning_documents (kind, data, budget_choices)
   values ('home_budget', merged_budget, choices)

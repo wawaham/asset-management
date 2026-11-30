@@ -2,13 +2,13 @@ import React, { lazy, Suspense, useState } from 'react';
 import { MenuItem, TextField } from '@mui/material';
 import { ChevronDown, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
 import { HomeBudgetPage, money, PlanningStorage } from './planning-pages';
-import { summarizeGuestGifts, summarizeWeddingExpenses, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
+import { summarizeGuestGifts, summarizeWeddingExpenses, summarizeWeddingGiftAllocations, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
 import './wedding-ledger.css';
 
 const emptyBudget = {};
 const emptyGuestList = { guests: [] };
-const ledgerFields = ['weddingExpenses', 'weddingLedgerBudget'];
+const ledgerFields = ['weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations'];
 const categoryNames = Object.fromEntries(weddingLedgerItems);
 const alwaysVisibleCategories = new Set(['venue', 'studio', 'weddingExtra']);
 const ExpenseForm = lazy(() => import('./wedding-expense-form'));
@@ -26,7 +26,7 @@ function Balance({ value }) {
   return <span data-over={value < 0}>{value < 0 && '초과 '}{money(Math.abs(value))}</span>;
 }
 
-function BudgetRow({ category: { label, planned, paid, balance } }) {
+function BudgetRow({ category: { label, cash, gift, planned, paid, balance } }) {
   const usage = planned ? Math.max(0, Math.round(100 * paid / planned)) : 0;
   return (
     <div className="ledger-budget-row">
@@ -34,7 +34,8 @@ function BudgetRow({ category: { label, planned, paid, balance } }) {
         <strong>{label}</strong>
         {planned > 0 && <progress max="100" value={Math.min(usage, 100)} data-over={balance < 0} aria-label={`${label} 예산 사용률 ${usage}%`} />}
       </div>
-      <div><span className="ledger-small-label">계획 예산</span>{balance === null ? <span className="ledger-muted">미설정</span> : money(planned)}</div>
+      <div><span className="ledger-small-label">현금 계획</span>{cash === null ? <span className="ledger-muted">-</span> : money(cash)}</div>
+      <div><span className="ledger-small-label">축의금 배정</span>{gift === null ? <span className="ledger-muted">-</span> : money(gift)}</div>
       <div><span className="ledger-small-label">실제 지출</span>{money(paid)}</div>
       <div><span className="ledger-small-label">남은 예산</span><Balance value={balance} /></div>
     </div>
@@ -49,7 +50,7 @@ function BudgetBreakdown({ categories }) {
   }
   return (
     <div className="ledger-breakdown" aria-label="항목별 예산과 실제 지출">
-      <div className="ledger-budget-row ledger-column-head" aria-hidden="true"><span>항목</span><span>계획 예산</span><span>실제 지출</span><span>남은 예산</span></div>
+      <div className="ledger-budget-row ledger-column-head" aria-hidden="true"><span>항목</span><span>현금 계획</span><span>축의금 배정</span><span>실제 지출</span><span>남은 계획</span></div>
       {visible.map((category) => <BudgetRow key={category.id} category={category} />)}
       {unconfigured.length > 0 && <details className="ledger-budget-disclosure">
         <summary>미설정 항목 {unconfigured.length}개 <ChevronDown size={16} /></summary>
@@ -71,8 +72,9 @@ function WeddingLedgerPage({ document, userId }) {
   if (document.mode === 'loading' || guestDocument.mode === 'loading') return <p role="status">결혼 가계부를 불러오는 중입니다.</p>;
 
   const records = weddingLedgerExpenses(document.data);
-  const gifts = summarizeGuestGifts(guestDocument.data.guests);
-  const summary = summarizeWeddingExpenses(document.data);
+  const gifts = summarizeGuestGifts(guestDocument.savedData.guests);
+  const summary = summarizeWeddingExpenses(document.data, document.savedData);
+  const funding = summarizeWeddingGiftAllocations(document.data.weddingGiftAllocations, gifts);
   const giftsOffline = guestDocument.mode === 'offline';
   const months = [...new Set(records.map(({ date }) => date.slice(0, 7)))].sort().reverse();
   const activeMonth = months.includes(month) ? month : 'all';
@@ -87,8 +89,8 @@ function WeddingLedgerPage({ document, userId }) {
     document.update((current) => ({ ...current, weddingExpenses: updater(weddingExpenses(current)) }), { automatic: true });
   }
 
-  function saveBudget(settings) {
-    document.update((current) => ({ ...current, weddingLedgerBudget: settings }), { automatic: true });
+  function saveAllocations(allocations) {
+    document.update((current) => ({ ...current, weddingGiftAllocations: allocations }), { automatic: true });
     setBudgetOpen(false);
   }
 
@@ -120,20 +122,25 @@ function WeddingLedgerPage({ document, userId }) {
     <section className="planning-view ledger-view" aria-label="결혼 가계부">
       <section className="ledger-summary" aria-labelledby="ledger-summary-title">
         <header className="ledger-head">
-          <h2 id="ledger-summary-title">결혼 예산</h2>
-          <button type="button" className={summary.budgetCount ? 'secondary-button' : 'primary-button'} onClick={() => setBudgetOpen(true)}><SlidersHorizontal size={16} /> 예산 설정</button>
+          <div><h2 id="ledger-summary-title">결혼 예산</h2><p>총 재원 <strong>{money(summary.cashPlan + funding.pool)}</strong></p></div>
+          <button type="button" className={funding.allocated ? 'secondary-button' : 'primary-button'} onClick={() => setBudgetOpen(true)}><SlidersHorizontal size={16} /> 축의금 배정</button>
         </header>
-        <dl className="ledger-totals">
-          <div><dt>계획 예산</dt><dd>{summary.budgetCount ? money(summary.planned) : <span className="ledger-muted">미설정</span>}</dd></div>
-          <div><dt>실제 지출</dt><dd>{money(summary.paid)}</dd></div>
-          <div><dt>남은 예산</dt><dd><Balance value={summary.balance} /></dd></div>
-        </dl>
-        <div className="ledger-funding">
-          <strong className="ledger-gift-amount">축의금 재원</strong>
-          <span>받은 금액 <strong>{money(gifts.received)}</strong></span>
-          <span>예상 금액 <strong>{money(gifts.expected)}</strong></span>
-          {giftsOffline && <small>축의명단 연결 실패 · 이 기기 기록 기준</small>}
+        <div className="ledger-funding" aria-label="결혼 예산 재원">
+          <div className="ledger-funding-source">
+            <dl><dt>현금 계획 · 내 집 예산</dt><dd>{money(summary.cashPlan)}</dd></dl>
+            <small>{document.mode === 'cloud' ? '저장된 결혼비' : '이 기기 기록 기준'} · 신혼여행 제외</small>
+          </div>
+          <div className="ledger-funding-source">
+            <dl><dt>축의금 재원 · 축의명단</dt><dd className="ledger-gift-amount">{money(funding.pool)}</dd></dl>
+            <small>{giftsOffline ? '축의명단 연결 실패 · 이 기기 기록 기준' : `받은 ${money(gifts.received)} · 예상 ${money(gifts.expected)}`}</small>
+            <small>배정 <strong>{money(funding.allocated)}</strong> · <strong data-over={funding.unallocated < 0}>{funding.unallocated < 0 ? '초과 배정' : '미배정'} {money(Math.abs(funding.unallocated))}</strong></small>
+          </div>
         </div>
+        <dl className="ledger-totals">
+          <div><dt>계획 예산 합계</dt><dd>{summary.budgetCount ? money(summary.planned) : <span className="ledger-muted">미설정</span>}</dd></div>
+          <div><dt>실제 지출</dt><dd>{money(summary.paid)}</dd></div>
+          <div><dt>남은 계획 예산</dt><dd><Balance value={summary.balance} /></dd></div>
+        </dl>
         <BudgetBreakdown categories={summary.categories} />
       </section>
       <section className="ledger-journal" aria-labelledby="ledger-journal-title">
@@ -172,8 +179,9 @@ function WeddingLedgerPage({ document, userId }) {
       </section>
       <Suspense fallback={<p role="status">입력창을 여는 중입니다.</p>}>
         {editor && <ExpenseForm entry={editor} onCommit={commit} onClose={() => setEditor(null)} />}
-        {budgetOpen && <WeddingBudgetForm settings={document.data.weddingLedgerBudget} gifts={gifts} guestsOffline={giftsOffline}
-          onSave={saveBudget} onClose={() => setBudgetOpen(false)} />}
+        {budgetOpen && <WeddingBudgetForm allocations={document.data.weddingGiftAllocations} legacyBudget={document.data.weddingLedgerBudget}
+          summary={summary} gifts={gifts} guestsOffline={giftsOffline}
+          onSave={saveAllocations} onClose={() => setBudgetOpen(false)} />}
       </Suspense>
     </section>
   );
