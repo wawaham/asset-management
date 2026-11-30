@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeWeddingExpenses, weddingExpenses, weddingLedgerExpenses } from './planning-model.js';
+import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeWeddingExpenses, summarizeWeddingFunding, weddingExpenses, weddingLedgerExpenses } from './planning-model.js';
 import { previewPlanningImport } from './planning-import.js';
 
 test('subtracts every expense group and reserve before adding the planned mortgage', () => {
@@ -153,8 +153,34 @@ test('wedding ledger compares split payments and refunds against its own budget'
   assert.equal(ledger.paid, 1_200_000);
   assert.equal(ledger.balance, -200_000);
   assert.equal(ledger.budgetCount, 2);
-  assert.deepEqual(ledger.categories.map(({ balance }) => balance), [-155_500, -36_000, null]);
+  const balances = Object.fromEntries(ledger.categories.map(({ id, balance }) => [id, balance]));
+  assert.equal(balances.venue, -155_500);
+  assert.equal(balances.studio, -36_000);
+  assert.equal(balances.weddingExtra, null);
   assert.deepEqual(calculateHomeBudget(10_000_000, withLedger), calculateHomeBudget(10_000_000, plan));
+});
+
+test('ledger totals keep the original miscellaneous amount and group new spending by category', () => {
+  const plan = { weddingExtra: '500', weddingLedgerBudget: {
+    weddingExtra: 450_000, familyMeeting: 400_000, invitationMeetup: 600_000, invitations: 200_000,
+  }, weddingExpenses: [
+    { category: 'weddingExtra', amount: 240_000 },
+    { category: 'familyMeeting', amount: 350_000 },
+    { category: 'invitations', amount: 120_000 },
+    { category: 'invitationMeetup', amount: 620_000 },
+    { category: 'parents', amount: 105_000 },
+    { category: 'parents', amount: 105_000, kind: 'refund' },
+  ] };
+  const ledger = summarizeWeddingExpenses(plan);
+  assert.equal(ledger.planned, 1_650_000);
+  assert.equal(ledger.paid, 1_330_000);
+  assert.equal(ledger.balance, 320_000);
+  const categories = Object.fromEntries(ledger.categories.map((item) => [item.id, item]));
+  assert.equal(categories.weddingExtra.paid, 240_000);
+  assert.equal(categories.invitationMeetup.balance, -20_000);
+  assert.equal(categories.parents.paid, 0);
+  assert.equal(categories.parents.hasRecords, true);
+  assert.equal(calculateHomeBudget(10_000_000, plan).groupTotals[1], 5_000_000);
 });
 
 test('honeymoon is excluded from the ledger without removing the existing budget or records', () => {
@@ -177,21 +203,19 @@ test('unconfigured wedding budget is distinct from a zero budget', () => {
   assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { venue: 0 } }).balance, 0);
 });
 
-test('only listed gifts add to the separate ledger budget, even with an earlier manual setting', () => {
+test('gift funding is compared against the plan instead of added to the spending limit', () => {
   const plan = { venue: '75', honeymoon: '50', extraGifts: '100', weddingExpenses: [{ category: 'venue', amount: 200_000 }] };
   const settings = { venue: 1_000_000, giftAllocation: 150_000 };
   const guests = [{ received: '10', expected: '20' }, { expected: '30' }, { received: '0', expected: '10' }];
   const gifts = summarizeGuestGifts(guests);
-  const summary = summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings }, gifts);
+  const summary = summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings });
   assert.equal(summary.planned, 1_000_000);
-  assert.equal(summary.giftIncome, 400_000);
-  assert.equal(summary.available, 1_400_000);
-  assert.equal(summary.balance, 1_200_000);
+  assert.equal(summary.balance, 800_000);
   assert.equal(summary.categories[0].balance, 800_000);
-  assert.equal(summarizeWeddingExpenses({}, gifts).balance, 400_000);
-  assert.equal(summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings }).available, 1_000_000);
+  assert.deepEqual(summarizeWeddingFunding(summary.planned, gifts), { receivedBalance: -900_000, projectedBalance: -600_000 });
   guests[1].received = '25';
-  assert.equal(summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings }, summarizeGuestGifts(guests)).available, 1_350_000);
+  assert.deepEqual(summarizeWeddingFunding(350_000, summarizeGuestGifts(guests)), { receivedBalance: 0, projectedBalance: 0 });
+  assert.deepEqual(summarizeWeddingFunding(300_000, summarizeGuestGifts(guests)), { receivedBalance: 50_000, projectedBalance: 50_000 });
   assert.deepEqual(calculateHomeBudget(10_000_000, { ...plan, weddingLedgerBudget: settings }), calculateHomeBudget(10_000_000, plan));
 });
 
