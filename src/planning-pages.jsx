@@ -30,27 +30,30 @@ function MoneyInput({ label, value, onChange, id }) {
   );
 }
 
-export function PlanningStorage({ document }) {
-  const { mode, scope, localError, dirty, saving, message, save, conflict, reloadSaved, importPreview, importDraft } = document;
+export function PlanningStorage({ document, automatic = false }) {
+  const { mode, scope, localError, dirty, saving, message, save, conflict, reloadSaved, importDraft, autoPending, autoSaveFailed } = document;
   const shared = scope === 'shared';
+  const pending = automatic ? document.automaticDirty : dirty;
+  const importPreview = automatic ? document.automaticImportPreview : document.importPreview;
+  const canSave = pending && !saving && (!automatic || !autoPending || autoSaveFailed);
   const status = localError ? '브라우저에 저장하지 못했습니다.' : {
     loading: '계정 기록 확인 중', local: '이 브라우저에 자동 저장',
     offline: '계정 연결 실패 · 이 브라우저에 자동 저장',
-    cloud: shared
-      ? (dirty ? '이 브라우저에 임시 저장 · 공유 저장 대기' : '인웅 · 운정 공유 기록')
-      : (dirty ? '이 브라우저에 임시 저장 · 개인 계정 저장 대기' : '개인 계정 기록 · 다른 계정과 공유되지 않음'),
+    cloud: saving && automatic ? '저장 중' : pending
+      ? (shared ? '이 브라우저에 임시 저장 · 공유 저장 대기' : '이 브라우저에 임시 저장 · 개인 계정 저장 대기')
+      : (shared ? (automatic ? '인웅 · 운정 공유 기록 · 자동 저장' : '인웅 · 운정 공유 기록') : '개인 계정 기록 · 다른 계정과 공유되지 않음'),
   }[mode];
 
   return (
     <div className="plan-storage">
       <div role="status"><span>{status}</span>{message && <span>{message}</span>}</div>
-      {Boolean(importPreview?.additions) && <button type="button" className="secondary-button" onClick={importDraft} disabled={saving || conflict}>
+      {Boolean(importPreview?.additions) && <button type="button" className="secondary-button" onClick={() => importDraft({ automatic })} disabled={saving || conflict}>
         <Plus size={16} /> 기존 임시본 {importPreview.additions}개 가져오기
       </button>}
       {mode === 'cloud' && (conflict
         ? <button type="button" className="secondary-button" onClick={reloadSaved} disabled={saving}>{shared ? '공유 기록 불러오기' : '계정 기록 불러오기'}</button>
-        : <button type="button" className="secondary-button" onClick={save} disabled={!dirty || saving}>
-          <Save size={16} /> {saving ? '저장 중' : shared ? '공유 저장' : '계정에 저장'}
+        : (!automatic || canSave) && <button type="button" className="secondary-button" onClick={() => save({ automatic })} disabled={!canSave}>
+          <Save size={16} /> {saving ? '저장 중' : automatic && autoSaveFailed ? '다시 저장' : shared ? '공유 저장' : '계정에 저장'}
         </button>)}
     </div>
   );
@@ -213,7 +216,7 @@ function GuestDialog({ guest, onClose, onSave }) {
 }
 
 export function WeddingGuestsPage({ userId, owners }) {
-  const document = usePlanningDocument('wedding_guests', userId, emptyGuestList);
+  const document = usePlanningDocument('wedding_guests', userId, emptyGuestList, { automaticField: 'guests' });
   const [owner, setOwner] = useState(owners[0]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -225,7 +228,7 @@ export function WeddingGuestsPage({ userId, owners }) {
   const query = search.trim().toLocaleLowerCase();
   const visible = sortWeddingGuests(owned.filter((guest) => (filter === 'all' || guest.status === filter) &&
     [guest.name, guest.relation, guest.memo].some((value) => String(value || '').toLocaleLowerCase().includes(query))), order);
-  const updateGuests = (updater) => document.update((current) => ({ ...current, guests: updater(current.guests || []) }));
+  const updateGuests = (updater) => document.update((current) => ({ ...current, guests: updater(current.guests || []) }), { automatic: true });
 
   function saveGuest(guest) {
     if (guest.id) updateGuests((list) => list.map((item) => item.id === guest.id ? guest : item));
@@ -248,6 +251,7 @@ export function WeddingGuestsPage({ userId, owners }) {
       </ToggleButtonGroup>
       <button className="primary-button" onClick={() => setEditing(blankGuest)}><Plus size={17} /> 명단 추가</button>
     </div>
+    <PlanningStorage document={document} automatic />
     <dl className="guest-stats">
       <div><dt>전체 명단</dt><dd>{owned.length}명</dd></div>
       <div><dt>참석 예정</dt><dd>{owned.filter((guest) => guest.status === 'attending').length}명</dd></div>
@@ -281,7 +285,6 @@ export function WeddingGuestsPage({ userId, owners }) {
         </div></td>
       </tr>)}</tbody>
     </table></div> : <div className="guest-empty"><ClipboardList size={30} /><h2>{owned.length ? '검색 결과가 없습니다' : `${owner} 님의 명단이 비어 있어요`}</h2></div>}
-    <PlanningStorage document={document} />
     {editing && <GuestDialog guest={editing} onClose={() => setEditing(null)} onSave={saveGuest} />}
   </section>;
 }

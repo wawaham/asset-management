@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
-import { Dialog, InputAdornment, MenuItem, TextField } from '@mui/material';
-import { ArrowUpRight, Pencil, Plus, ReceiptText, Search, Trash2, Undo2, X } from 'lucide-react';
+import React, { lazy, Suspense, useState } from 'react';
+import { MenuItem, TextField } from '@mui/material';
+import { ArrowUpRight, Pencil, Plus, ReceiptText, Search, Trash2, Undo2 } from 'lucide-react';
 import { HomeBudgetPage, money, PlanningStorage } from './planning-pages';
-import { summarizeWeddingExpenses, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
+import { summarizeGuestGifts, summarizeWeddingExpenses, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
 import './wedding-ledger.css';
 
 const emptyBudget = {};
+const emptyGuestList = { guests: [] };
 const categoryNames = Object.fromEntries(weddingLedgerItems);
+const ExpenseForm = lazy(() => import('./wedding-expense-form'));
 
 function today() {
   const date = new Date();
@@ -19,56 +21,6 @@ function Balance({ value }) {
   if (value === null) return <span className="ledger-muted">예산 미설정</span>;
   if (value === 0) return <span>0원</span>;
   return <span data-over={value < 0}>{value < 0 && '초과 '}{money(Math.abs(value))}</span>;
-}
-
-function ExpenseForm({ entry, onCommit, onClose }) {
-  const [draft, setDraft] = useState(entry);
-  const [error, setError] = useState('');
-  const isEditing = Boolean(entry.id);
-  const set = (key) => (event) => setDraft((value) => ({ ...value, [key]: event.target.value }));
-
-  function submit(event) {
-    event.preventDefault();
-    const rawAmount = String(draft.amount).replace(/,/g, '').trim();
-    const amount = Number(rawAmount);
-    if (!draft.title.trim() || !/^\d{1,12}$/.test(rawAmount) || amount < 1) {
-      setError('결제 내역과 1원 이상의 금액을 입력해 주세요.');
-      return;
-    }
-    onCommit({ ...draft, id: draft.id || crypto.randomUUID(), title: draft.title.trim(), amount, note: draft.note.trim() });
-  }
-
-  return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="ledger-form-title">
-      <form className="ledger-form" onSubmit={submit}>
-        <header className="guest-dialog-head">
-          <h2 id="ledger-form-title">{isEditing ? '지출 수정' : '지출 기록'}</h2>
-          <button type="button" className="icon-button" title="닫기" aria-label="닫기" onClick={onClose}><X size={17} /></button>
-        </header>
-        <div className="ledger-form-grid">
-          <TextField className="ledger-wide" size="small" autoFocus required label="결제 내역" value={draft.title} onChange={set('title')}
-            placeholder="예: 예식장 계약금" slotProps={{ htmlInput: { maxLength: 100 } }} />
-          <TextField select size="small" label="예산 항목" value={draft.category} onChange={set('category')}>
-            {weddingLedgerItems.map(([id, label]) => <MenuItem value={id} key={id}>{label}</MenuItem>)}
-          </TextField>
-          <TextField size="small" type="date" required label="결제일" value={draft.date} onChange={set('date')}
-            slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField select size="small" label="구분" value={draft.kind} onChange={set('kind')}>
-            <MenuItem value="charge">결제</MenuItem><MenuItem value="refund">환불</MenuItem>
-          </TextField>
-          <TextField size="small" required label="금액" value={draft.amount} onChange={set('amount')}
-            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 16 }, input: { endAdornment: <InputAdornment position="end">원</InputAdornment> } }} />
-          <TextField className="ledger-wide" size="small" multiline minRows={2} maxRows={5} label="메모 (선택)" value={draft.note} onChange={set('note')}
-            placeholder="예: 잔금 납부일, 결제한 사람" slotProps={{ htmlInput: { maxLength: 400 } }} />
-        </div>
-        {error && <p className="ledger-error" role="alert">{error}</p>}
-        <div className="guest-dialog-actions">
-          <button type="button" className="secondary-button" onClick={onClose}>취소</button>
-          <button type="submit" className="primary-button">{isEditing ? '변경 반영' : '기록 추가'}</button>
-        </div>
-      </form>
-    </Dialog>
-  );
 }
 
 function BudgetBreakdown({ summary }) {
@@ -91,17 +43,19 @@ function BudgetBreakdown({ summary }) {
   );
 }
 
-function WeddingLedgerPage({ document, onOpenBudget }) {
+function WeddingLedgerPage({ document, userId, onOpenBudget }) {
+  const guestDocument = usePlanningDocument('wedding_guests', userId, emptyGuestList, { readOnly: true });
   const [editor, setEditor] = useState(null);
   const [deleted, setDeleted] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [month, setMonth] = useState('all');
 
-  if (document.mode === 'loading') return <p role="status">결혼 가계부를 불러오는 중입니다.</p>;
+  if (document.mode === 'loading' || guestDocument.mode === 'loading') return <p role="status">결혼 가계부를 불러오는 중입니다.</p>;
 
   const records = weddingLedgerExpenses(document.data);
-  const summary = summarizeWeddingExpenses(document.data);
+  const gifts = summarizeGuestGifts(guestDocument.data.guests);
+  const summary = summarizeWeddingExpenses(document.data, gifts);
   const months = [...new Set(records.map(({ date }) => date.slice(0, 7)))].sort().reverse();
   const activeMonth = months.includes(month) ? month : 'all';
   const needle = query.trim().toLocaleLowerCase('ko-KR');
@@ -112,7 +66,7 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
   const subtotal = filtered.reduce((sum, entry) => sum + weddingExpenseAmount(entry), 0);
 
   function updateRecords(updater) {
-    document.update((current) => ({ ...current, weddingExpenses: updater(weddingExpenses(current)) }));
+    document.update((current) => ({ ...current, weddingExpenses: updater(weddingExpenses(current)) }), { automatic: true });
   }
 
   function addExpense() {
@@ -147,10 +101,15 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
           <button type="button" className="secondary-button" onClick={onOpenBudget}>내 집 예산 <ArrowUpRight size={16} /></button>
         </header>
         <dl className="ledger-totals">
-          <div><dt>계획 예산</dt><dd>{summary.budgetCount ? money(summary.planned) : <span className="ledger-muted">미설정</span>}</dd></div>
+          <div><dt>축의금 포함 예산</dt><dd>{summary.balance !== null ? money(summary.available) : <span className="ledger-muted">미설정</span>}</dd></div>
           <div><dt>실제 지출</dt><dd>{money(summary.paid)}</dd></div>
           <div><dt>남은 예산</dt><dd><Balance value={summary.balance} /></dd></div>
         </dl>
+        <div className="ledger-funding">
+          <span>기본 결혼 예산 <strong>{summary.budgetCount ? money(summary.planned) : '미설정'}</strong></span>
+          <span className="ledger-gift-amount"><strong>+ {money(summary.giftIncome)}</strong> 축의금</span>
+          <small>{guestDocument.mode === 'offline' ? '축의 명단 연결 실패 · 이 기기 기록 기준' : `받은 ${money(gifts.received)} · 예상 ${money(gifts.expected)}`}</small>
+        </div>
         <BudgetBreakdown summary={summary} />
       </section>
       <section className="ledger-journal" aria-labelledby="ledger-journal-title">
@@ -158,7 +117,7 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
           <div><h2 id="ledger-journal-title">지출 내역</h2><p>{filtered.length}건 · {money(subtotal)}</p></div>
           <button type="button" className="primary-button" onClick={addExpense}><Plus size={18} /> 지출 기록</button>
         </header>
-        <PlanningStorage document={document} />
+        <PlanningStorage document={document} automatic />
         {deleted && <div className="guest-undo"><span role="status">지출 내역을 삭제했습니다.</span>
           <button type="button" className="secondary-button" onClick={undo}><Undo2 size={15} /> 되돌리기</button>
         </div>}
@@ -187,14 +146,16 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
           </li>)}
         </ul> : <div className="ledger-empty"><ReceiptText size={24} /><strong>{records.length ? '조건에 맞는 지출이 없습니다.' : '아직 기록된 지출이 없습니다.'}</strong></div>}
       </section>
-      {editor && <ExpenseForm entry={editor} onCommit={commit} onClose={() => setEditor(null)} />}
+      {editor && <Suspense fallback={<p role="status">지출 기록을 여는 중입니다.</p>}>
+        <ExpenseForm entry={editor} onCommit={commit} onClose={() => setEditor(null)} />
+      </Suspense>}
     </section>
   );
 }
 
 export function BudgetPlanningPage({ page, userId, onOpenBudget, ...budgetProps }) {
-  const document = usePlanningDocument('home_budget', userId, emptyBudget);
+  const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticField: 'weddingExpenses' });
   return page === 'ledger'
-    ? <WeddingLedgerPage document={document} onOpenBudget={onOpenBudget} />
+    ? <WeddingLedgerPage document={document} userId={userId} onOpenBudget={onOpenBudget} />
     : <HomeBudgetPage {...budgetProps} document={document} userId={userId} />;
 }

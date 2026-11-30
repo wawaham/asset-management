@@ -158,6 +158,18 @@ test('unconfigured wedding budget is distinct from a zero budget', () => {
   assert.equal(summarizeWeddingExpenses({ venue: '0' }).balance, 0);
 });
 
+test('guest gifts add to the ledger total but leave each expense budget and the home plan unchanged', () => {
+  const plan = { venue: '100', honeymoon: '50', extraGifts: '100', weddingExpenses: [{ category: 'venue', amount: 200_000 }] };
+  const gifts = summarizeGuestGifts([{ received: '10', expected: '20' }, { expected: '30' }, { received: '0', expected: '10' }]);
+  const summary = summarizeWeddingExpenses(plan, gifts);
+  assert.equal(summary.planned, 1_000_000);
+  assert.equal(summary.giftIncome, 400_000);
+  assert.equal(summary.available, 1_400_000);
+  assert.equal(summary.balance, 1_200_000);
+  assert.equal(summary.categories[0].balance, 800_000);
+  assert.equal(summarizeWeddingExpenses({}, gifts).balance, 400_000);
+});
+
 test('imports unique drafted expenses without replacing saved records or budget amounts', () => {
   const shared = { venue: '100', weddingExpenses: [{ id: 'deposit', amount: 13_600 }] };
   const balance = { id: 'balance', amount: 489_000 };

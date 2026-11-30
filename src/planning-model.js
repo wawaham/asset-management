@@ -39,7 +39,7 @@ export function weddingExpenseAmount(entry) {
   return entry.kind === 'refund' ? -entry.amount : entry.amount;
 }
 
-export function summarizeWeddingExpenses(plan) {
+export function summarizeWeddingExpenses(plan, guestGifts = { received: 0, expected: 0 }) {
   const paidByCategory = new Map();
   for (const entry of weddingLedgerExpenses(plan)) {
     paidByCategory.set(entry.category, (paidByCategory.get(entry.category) ?? 0) + weddingExpenseAmount(entry));
@@ -53,7 +53,9 @@ export function summarizeWeddingExpenses(plan) {
   const planned = categories.reduce((sum, item) => sum + item.planned, 0);
   const paid = categories.reduce((sum, item) => sum + item.paid, 0);
   const budgetCount = categories.filter(({ balance }) => balance !== null).length;
-  return { categories, planned, paid, budgetCount, balance: budgetCount ? planned - paid : null };
+  const giftIncome = guestGifts.received + guestGifts.expected;
+  const available = planned + giftIncome;
+  return { categories, planned, paid, budgetCount, giftIncome, available, balance: budgetCount || giftIncome ? available - paid : null };
 }
 
 const koreanOrder = new Intl.Collator('ko-KR', { numeric: true, sensitivity: 'base' });
