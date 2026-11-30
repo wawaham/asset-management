@@ -39,7 +39,7 @@ export function weddingExpenseAmount(entry) {
   return entry.kind === 'refund' ? -entry.amount : entry.amount;
 }
 
-export function summarizeWeddingExpenses(plan) {
+export function summarizeWeddingExpenses(plan, guestGifts = { received: 0, expected: 0 }) {
   const settings = plan.weddingLedgerBudget ?? {};
   const paidByCategory = new Map();
   for (const entry of weddingLedgerExpenses(plan)) {
@@ -54,11 +54,9 @@ export function summarizeWeddingExpenses(plan) {
   const planned = categories.reduce((sum, item) => sum + item.planned, 0);
   const paid = categories.reduce((sum, item) => sum + item.paid, 0);
   const budgetCount = categories.filter(({ balance }) => balance !== null).length;
-  const hasGiftAllocation = Number.isSafeInteger(settings.giftAllocation) && settings.giftAllocation >= 0;
-  const giftAllocation = hasGiftAllocation ? settings.giftAllocation : null;
-  const available = planned + (giftAllocation ?? 0);
-  const configured = budgetCount > 0 || hasGiftAllocation;
-  return { categories, planned, paid, budgetCount, giftAllocation, available, balance: configured ? available - paid : null };
+  const giftIncome = guestGifts.received + guestGifts.expected;
+  const available = planned + giftIncome;
+  return { categories, planned, paid, budgetCount, giftIncome, available, balance: budgetCount || giftIncome ? available - paid : null };
 }
 
 const koreanOrder = new Intl.Collator('ko-KR', { numeric: true, sensitivity: 'base' });

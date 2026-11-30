@@ -58,7 +58,7 @@ function WeddingLedgerPage({ document, userId }) {
 
   const records = weddingLedgerExpenses(document.data);
   const gifts = summarizeGuestGifts(guestDocument.data.guests);
-  const summary = summarizeWeddingExpenses(document.data);
+  const summary = summarizeWeddingExpenses(document.data, gifts);
   const giftsOffline = guestDocument.mode === 'offline';
   const months = [...new Set(records.map(({ date }) => date.slice(0, 7)))].sort().reverse();
   const activeMonth = months.includes(month) ? month : 'all';
@@ -107,7 +107,7 @@ function WeddingLedgerPage({ document, userId }) {
       <section className="ledger-summary" aria-labelledby="ledger-summary-title">
         <header className="ledger-head">
           <h2 id="ledger-summary-title">결혼 예산</h2>
-          <button type="button" className={summary.balance === null ? 'primary-button' : 'secondary-button'} onClick={() => setBudgetOpen(true)}><SlidersHorizontal size={16} /> 예산 설정</button>
+          <button type="button" className={summary.budgetCount ? 'secondary-button' : 'primary-button'} onClick={() => setBudgetOpen(true)}><SlidersHorizontal size={16} /> 예산 설정</button>
         </header>
         <dl className="ledger-totals">
           <div><dt>사용 가능 예산</dt><dd>{summary.balance !== null ? money(summary.available) : <span className="ledger-muted">미설정</span>}</dd></div>
@@ -116,8 +116,8 @@ function WeddingLedgerPage({ document, userId }) {
         </dl>
         <div className="ledger-funding">
           <span>계획 예산 <strong>{summary.budgetCount ? money(summary.planned) : '미설정'}</strong></span>
-          <span className="ledger-gift-amount">사용할 축의금 <strong>{summary.giftAllocation === null ? '미설정' : `+ ${money(summary.giftAllocation)}`}</strong></span>
-          <small>{giftsOffline ? '축의명단 연결 실패' : `축의명단 합계 ${money(gifts.received + gifts.expected)} (참고)`}</small>
+          <span className="ledger-gift-amount">사용할 축의금 <strong>+ {money(summary.giftIncome)}</strong></span>
+          <small>{giftsOffline ? '축의명단 연결 실패 · 이 기기 기록 기준' : `축의명단 · 받은 ${money(gifts.received)} · 예상 ${money(gifts.expected)}`}</small>
         </div>
         <BudgetBreakdown summary={summary} />
       </section>
@@ -157,7 +157,7 @@ function WeddingLedgerPage({ document, userId }) {
       </section>
       <Suspense fallback={<p role="status">입력창을 여는 중입니다.</p>}>
         {editor && <ExpenseForm entry={editor} onCommit={commit} onClose={() => setEditor(null)} />}
-        {budgetOpen && <WeddingBudgetForm settings={document.data.weddingLedgerBudget} gifts={gifts} guestsOffline={giftsOffline}
+        {budgetOpen && <WeddingBudgetForm settings={document.data.weddingLedgerBudget} gifts={gifts} giftIncome={summary.giftIncome} guestsOffline={giftsOffline}
           onSave={saveBudget} onClose={() => setBudgetOpen(false)} />}
       </Suspense>
     </section>

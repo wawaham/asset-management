@@ -156,20 +156,23 @@ test('unconfigured wedding budget is distinct from a zero budget', () => {
   assert.equal(ledger.paid, 800_000);
   assert.equal(ledger.balance, null);
   assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { venue: 0 } }).balance, 0);
-  assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { giftAllocation: 0 } }).balance, 0);
 });
 
-test('only the selected gift allocation adds to the separate ledger budget', () => {
+test('only listed gifts add to the separate ledger budget, even with an earlier manual setting', () => {
   const plan = { venue: '75', honeymoon: '50', extraGifts: '100', weddingExpenses: [{ category: 'venue', amount: 200_000 }] };
-  const settings = { venue: 1_000_000, giftAllocation: 400_000 };
-  const summary = summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings });
+  const settings = { venue: 1_000_000, giftAllocation: 150_000 };
+  const guests = [{ received: '10', expected: '20' }, { expected: '30' }, { received: '0', expected: '10' }];
+  const gifts = summarizeGuestGifts(guests);
+  const summary = summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings }, gifts);
   assert.equal(summary.planned, 1_000_000);
-  assert.equal(summary.giftAllocation, 400_000);
+  assert.equal(summary.giftIncome, 400_000);
   assert.equal(summary.available, 1_400_000);
   assert.equal(summary.balance, 1_200_000);
   assert.equal(summary.categories[0].balance, 800_000);
-  assert.equal(summarizeWeddingExpenses({ weddingLedgerBudget: { giftAllocation: 400_000 } }).balance, 400_000);
-  assert.equal(summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: { venue: 1_000_000 } }).available, 1_000_000);
+  assert.equal(summarizeWeddingExpenses({}, gifts).balance, 400_000);
+  assert.equal(summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings }).available, 1_000_000);
+  guests[1].received = '25';
+  assert.equal(summarizeWeddingExpenses({ ...plan, weddingLedgerBudget: settings }, summarizeGuestGifts(guests)).available, 1_350_000);
   assert.deepEqual(calculateHomeBudget(10_000_000, { ...plan, weddingLedgerBudget: settings }), calculateHomeBudget(10_000_000, plan));
 });
 

@@ -5,16 +5,21 @@ import { money } from './planning-pages';
 import { weddingLedgerItems } from './planning-model';
 import { WeddingWonField } from './wedding-won-field';
 
-const fieldKeys = [...weddingLedgerItems.map(([key]) => key), 'giftAllocation'];
+const fieldKeys = weddingLedgerItems.map(([key]) => key);
 
-export default function WeddingBudgetForm({ settings, gifts, guestsOffline, onSave, onClose }) {
+export default function WeddingBudgetForm({ settings, gifts, giftIncome, guestsOffline, onSave, onClose }) {
   const [draft, setDraft] = useState(() => Object.fromEntries(fieldKeys.map((key) => [key, String(settings?.[key] ?? '')])));
   const set = (key) => (value) => setDraft((current) => ({ ...current, [key]: value }));
-  const total = fieldKeys.reduce((sum, key) => sum + Number(draft[key]), 0);
+  const total = fieldKeys.reduce((sum, key) => sum + Number(draft[key]), giftIncome);
 
   function submit(event) {
     event.preventDefault();
-    onSave(Object.fromEntries(fieldKeys.filter((key) => draft[key] !== '').map((key) => [key, Number(draft[key])])));
+    const next = { ...settings };
+    for (const key of fieldKeys) {
+      if (draft[key] === '') delete next[key];
+      else next[key] = Number(draft[key]);
+    }
+    onSave(next);
   }
 
   return (
@@ -29,9 +34,8 @@ export default function WeddingBudgetForm({ settings, gifts, guestsOffline, onSa
           {weddingLedgerItems.map(([key, label]) => <WeddingWonField fullWidth key={key} label={label} value={draft[key]} onValueChange={set(key)} />)}
         </fieldset>
         <fieldset className="ledger-budget-fields ledger-budget-gifts">
-          <legend>축의금</legend>
-          <WeddingWonField fullWidth label="예산에 사용할 축의금" value={draft.giftAllocation} onValueChange={set('giftAllocation')} />
-          <div className="ledger-gift-reference"><span>축의명단 합계</span><strong>{money(gifts.received + gifts.expected)}</strong></div>
+          <legend>사용할 축의금</legend>
+          <div className="ledger-gift-reference"><span>축의명단 합계</span><strong>{money(giftIncome)}</strong></div>
           <small>{guestsOffline ? '축의명단 연결 실패 · 이 기기 기록 기준' : `받은 ${money(gifts.received)} · 예상 ${money(gifts.expected)}`}</small>
         </fieldset>
         <div className="ledger-budget-preview"><span>총 사용 가능 예산</span><strong>{money(total)}</strong></div>
