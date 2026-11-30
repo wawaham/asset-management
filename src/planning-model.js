@@ -1,7 +1,10 @@
-export const weddingBudgetItems = [
+const weddingBudgetItems = [
   ['venue', '예식장 · 식대'], ['studio', '스드메 · 본식 촬영'],
   ['weddingExtra', '예물 · 혼주 · 기타 결혼비'], ['honeymoon', '신혼여행'],
 ];
+
+export const weddingLedgerItems = weddingBudgetItems.filter(([id]) => id !== 'honeymoon');
+const weddingLedgerCategories = new Set(weddingLedgerItems.map(([id]) => id));
 
 export const budgetGroups = [
   { id: 'purchase', label: '아파트 매수 부대비용', items: [
@@ -28,16 +31,20 @@ export function weddingExpenses(plan) {
   return Array.isArray(plan.weddingExpenses) ? plan.weddingExpenses : [];
 }
 
+export function weddingLedgerExpenses(plan) {
+  return weddingExpenses(plan).filter(({ category }) => weddingLedgerCategories.has(category));
+}
+
 export function weddingExpenseAmount(entry) {
   return entry.kind === 'refund' ? -entry.amount : entry.amount;
 }
 
 export function summarizeWeddingExpenses(plan) {
   const paidByCategory = new Map();
-  for (const entry of weddingExpenses(plan)) {
+  for (const entry of weddingLedgerExpenses(plan)) {
     paidByCategory.set(entry.category, (paidByCategory.get(entry.category) ?? 0) + weddingExpenseAmount(entry));
   }
-  const categories = weddingBudgetItems.map(([id, label]) => {
+  const categories = weddingLedgerItems.map(([id, label]) => {
     const planned = parseManwon(plan[id]);
     const paid = paidByCategory.get(id) ?? 0;
     const hasBudget = /\d/.test(String(plan[id] ?? ''));

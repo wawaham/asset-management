@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { Dialog, InputAdornment, MenuItem, TextField } from '@mui/material';
 import { ArrowUpRight, Pencil, Plus, ReceiptText, Search, Trash2, Undo2, X } from 'lucide-react';
 import { HomeBudgetPage, money, PlanningStorage } from './planning-pages';
-import { summarizeWeddingExpenses, weddingBudgetItems, weddingExpenseAmount, weddingExpenses } from './planning-model';
+import { summarizeWeddingExpenses, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
 import './wedding-ledger.css';
 
 const emptyBudget = {};
-const categoryNames = Object.fromEntries(weddingBudgetItems);
+const categoryNames = Object.fromEntries(weddingLedgerItems);
 
 function today() {
   const date = new Date();
@@ -49,7 +49,7 @@ function ExpenseForm({ entry, onCommit, onClose }) {
           <TextField className="ledger-wide" size="small" autoFocus required label="결제 내역" value={draft.title} onChange={set('title')}
             placeholder="예: 예식장 계약금" slotProps={{ htmlInput: { maxLength: 100 } }} />
           <TextField select size="small" label="예산 항목" value={draft.category} onChange={set('category')}>
-            {weddingBudgetItems.map(([id, label]) => <MenuItem value={id} key={id}>{label}</MenuItem>)}
+            {weddingLedgerItems.map(([id, label]) => <MenuItem value={id} key={id}>{label}</MenuItem>)}
           </TextField>
           <TextField size="small" type="date" required label="결제일" value={draft.date} onChange={set('date')}
             slotProps={{ inputLabel: { shrink: true } }} />
@@ -100,7 +100,7 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
 
   if (document.mode === 'loading') return <p role="status">결혼 가계부를 불러오는 중입니다.</p>;
 
-  const records = weddingExpenses(document.data);
+  const records = weddingLedgerExpenses(document.data);
   const summary = summarizeWeddingExpenses(document.data);
   const months = [...new Set(records.map(({ date }) => date.slice(0, 7)))].sort().reverse();
   const activeMonth = months.includes(month) ? month : 'all';
@@ -116,7 +116,7 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
   }
 
   function addExpense() {
-    setEditor({ category: filter === 'all' ? weddingBudgetItems[0][0] : filter, date: today(), title: '', amount: '', note: '', kind: 'charge' });
+    setEditor({ category: filter === 'all' ? weddingLedgerItems[0][0] : filter, date: today(), title: '', amount: '', note: '', kind: 'charge' });
   }
 
   function commit(entry) {
@@ -143,7 +143,7 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
     <section className="planning-view ledger-view" aria-label="결혼 가계부">
       <section className="ledger-summary" aria-labelledby="ledger-summary-title">
         <header className="ledger-head">
-          <div><h2 id="ledger-summary-title">결혼 · 신혼여행 예산</h2><p>내 집 예산에 입력한 금액 기준</p></div>
+          <div><h2 id="ledger-summary-title">결혼 예산</h2><p>내 집 예산에 입력한 금액 기준</p></div>
           <button type="button" className="secondary-button" onClick={onOpenBudget}>내 집 예산 <ArrowUpRight size={16} /></button>
         </header>
         <dl className="ledger-totals">
@@ -166,7 +166,7 @@ function WeddingLedgerPage({ document, onOpenBudget }) {
           <label className="guest-search"><Search size={16} /><input type="search" aria-label="지출 검색" placeholder="지출 내역 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
           <TextField select size="small" label="예산 항목" value={filter} onChange={(event) => setFilter(event.target.value)}>
             <MenuItem value="all">전체 항목</MenuItem>
-            {weddingBudgetItems.map(([id, label]) => <MenuItem value={id} key={id}>{label}</MenuItem>)}
+            {weddingLedgerItems.map(([id, label]) => <MenuItem value={id} key={id}>{label}</MenuItem>)}
           </TextField>
           <TextField select size="small" label="결제월" value={activeMonth} onChange={(event) => setMonth(event.target.value)}>
             <MenuItem value="all">전체 기간</MenuItem>
