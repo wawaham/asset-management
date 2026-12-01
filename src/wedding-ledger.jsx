@@ -73,7 +73,7 @@ function WeddingLedgerPage({ document, userId }) {
   if (document.mode === 'loading' || guestDocument.mode === 'loading') return <p role="status">결혼 가계부를 불러오는 중입니다.</p>;
 
   const records = weddingLedgerExpenses(document.data);
-  const gifts = summarizeGuestGifts(guestDocument.savedData.guests);
+  const gifts = summarizeGuestGifts(guestDocument.savedData.guests, guestDocument.savedData.parentGuestEstimates);
   const summary = summarizeWeddingExpenses(document.data, document.savedData);
   const funding = summarizeWeddingGiftAllocations(document.data.weddingGiftAllocations, gifts);
   const giftsOffline = guestDocument.mode === 'offline';

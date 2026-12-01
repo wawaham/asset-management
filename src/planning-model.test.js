@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeWeddingExpenses, summarizeWeddingGiftAllocations, weddingExpenses, weddingLedgerExpenses } from './planning-model.js';
+import { calculateHomeBudget, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeParentGuests, summarizeWeddingExpenses, summarizeWeddingGiftAllocations, weddingExpenses, weddingLedgerExpenses } from './planning-model.js';
 import { previewPlanningImport } from './planning-import.js';
 
 test('subtracts every expense group and reserve before adding the planned mortgage', () => {
@@ -58,6 +58,26 @@ test('company gifts are counted separately without dropping company contribution
   ];
   assert.deepEqual(summarizeGuestHeadcount(guests), { people: 2, companies: 2, attending: 1 });
   assert.deepEqual(summarizeGuestGifts(guests), { received: 600_000, expected: 200_000 });
+});
+
+test('parent counts add to headcount and only attending parents guests contribute estimated gifts', () => {
+  const guests = [{ status: 'attending', received: '10' }, { companyPaid: true, received: '30' }];
+  const first = { people: '45', attending: '30', averageGift: '10.5' };
+  const second = { people: '20', attending: '8', averageGift: '12' };
+  assert.deepEqual(summarizeParentGuests(first), { people: 45, attending: 30, averageGift: 105_000, expected: 3_150_000 });
+  assert.deepEqual(summarizeGuestHeadcount(guests, first), { people: 46, companies: 1, attending: 31 });
+  assert.deepEqual(summarizeGuestGifts(guests, { first, second }), { received: 400_000, expected: 4_110_000 });
+  assert.equal(summarizeParentGuests({ ...first, attending: '' }).expected, 0);
+});
+
+test('only missing parent estimates are imported into a shared guest list', () => {
+  const first = { people: '45', attending: '30', averageGift: '10' };
+  const second = { people: '20', attending: '8', averageGift: '12' };
+  const shared = { guests: [], parentGuestEstimates: { first } };
+  const previous = { parentGuestEstimates: { first: { ...first, people: '65' }, second } };
+  const result = previewPlanningImport('wedding_guests', shared, previous, {});
+  assert.equal(result.additions, 1);
+  assert.deepEqual(result.data, { guests: [], parentGuestEstimates: { first, second } });
 });
 
 test('legacy draft comparison detects company designation without marking older individual records changed', () => {

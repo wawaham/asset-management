@@ -18,7 +18,11 @@ export function previewPlanningImport(kind, shared, previous, budgetChoices) {
         changedGuests.set(guest.id, guest);
       }
     }
-    return { additions: additions.length, changedGuests, data: { ...shared, guests: [...guests, ...additions] } };
+    const sharedParents = shared.parentGuestEstimates ?? {};
+    const newParents = Object.entries(previous.parentGuestEstimates ?? {}).filter(([owner]) => !Object.hasOwn(sharedParents, owner));
+    const data = { ...shared, guests: [...guests, ...additions] };
+    if (newParents.length) data.parentGuestEstimates = { ...sharedParents, ...Object.fromEntries(newParents) };
+    return { additions: additions.length + newParents.length, changedGuests, data };
   }
 
   const additions = Object.entries(previous).filter(([key, value]) => key !== 'weddingExpenses' && value != null && value !== '' &&

@@ -36,6 +36,7 @@ declare
   inwoong_budget jsonb;
   woonjung_budget jsonb;
   merged_budget jsonb;
+  parent_estimates jsonb;
   choices jsonb;
   ledger_key text;
 begin
@@ -92,8 +93,19 @@ begin
   values ('home_budget', merged_budget, choices)
   on conflict (kind) do nothing;
 
+  select coalesce(jsonb_object_agg(key, value), '{}') into parent_estimates
+  from (
+    select distinct on (entry.key) entry.key, entry.value
+    from public.planning_documents p
+    cross join lateral jsonb_each(
+      case when jsonb_typeof(p.data->'parentGuestEstimates') = 'object' then p.data->'parentGuestEstimates' else '{}' end
+    ) entry
+    where p.kind = 'wedding_guests' and p.user_id in (inwoong_id, woonjung_id) and jsonb_typeof(entry.value) = 'object'
+    order by entry.key, (p.user_id = inwoong_id) desc
+  ) estimates;
+
   insert into public.shared_planning_documents (kind, data)
-  select 'wedding_guests', jsonb_build_object('guests', coalesce(jsonb_agg(guest order by source, position), '[]'))
+  select 'wedding_guests', jsonb_build_object('guests', coalesce(jsonb_agg(guest order by source, position), '[]'), 'parentGuestEstimates', parent_estimates)
   from (
     select distinct on (guest->>'id') guest, p.user_id as source, position
     from public.planning_documents p

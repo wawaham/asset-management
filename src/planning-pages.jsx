@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
-import { ArrowUpRight, Check, ChevronDown, ClipboardList, House, Pencil, Plus, Save, Search, Trash2, WalletCards, X } from 'lucide-react';
-import { budgetGroups, calculateHomeBudget, isCompanyGift, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount } from './planning-model';
+import { Dialog, MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { ArrowUpRight, Check, ChevronDown, ClipboardList, House, Pencil, Plus, Save, Search, Trash2, UsersRound, WalletCards, X } from 'lucide-react';
+import { budgetGroups, calculateHomeBudget, isCompanyGift, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeParentGuests } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
 import './planning.css';
 
@@ -12,7 +12,7 @@ const statuses = {
 };
 const blankGuest = { name: '', relation: '', status: 'uncontacted', expected: '', received: '', memo: '' };
 const emptyGuestList = { guests: [] };
-const guestFields = ['guests'];
+const guestFields = ['guests', 'parentGuestEstimates'];
 const guestOrders = {
   registered: '등록순', name: '이름 가나다순', relation: '관계 가나다순',
   expected: '예상 축의금 높은 순', received: '받은 축의금 높은 순',
@@ -212,6 +212,58 @@ function GuestCount({ count, showUnit = false }) {
   </>}</span>;
 }
 
+function ParentGuestDialog({ owner, estimate, onClose, onSave }) {
+  const [draft, setDraft] = useState(() => ({ people: '', attending: '', averageGift: '', ...estimate }));
+  const summary = summarizeParentGuests(draft);
+  const invalidHeadcount = summary.attending > summary.people;
+  const invalidAmount = !Number.isSafeInteger(summary.attending * summary.averageGift);
+  const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+
+  function countField(key, label) {
+    return <label>{label}<input inputMode="numeric" maxLength={4} value={draft[key]} placeholder="0"
+      onChange={(event) => { if (/^\d{0,4}$/.test(event.target.value)) set(key, event.target.value); }} /></label>;
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    if (!invalidHeadcount && !invalidAmount) onSave(draft);
+  }
+
+  return <Dialog open onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="parent-guest-dialog-title">
+    <form className="planning-view parent-guest-form" onSubmit={submit}>
+      <header className="guest-dialog-head"><h2 id="parent-guest-dialog-title">{owner} 부모님 하객</h2>
+        <button type="button" className="icon-button" title="닫기" aria-label="닫기" onClick={onClose}><X size={18} /></button>
+      </header>
+      <div className="guest-form-grid">
+        {countField('people', '전체 인원')}
+        {countField('attending', '실제 참석 인원')}
+        <label className="guest-full">참석 1인당 평균 축의금<MoneyInput label="참석 1인당 평균 축의금 (만원)" value={draft.averageGift} onChange={(value) => set('averageGift', value)} /></label>
+      </div>
+      {invalidHeadcount && <p className="plan-warning" role="alert">실제 참석 인원은 전체 인원보다 클 수 없습니다.</p>}
+      {invalidAmount && <p className="plan-warning" role="alert">예상 축의금이 너무 큽니다. 입력 금액을 확인해 주세요.</p>}
+      <div className="parent-guest-preview"><span>예상 축의금</span><strong>{money(summary.expected)}</strong></div>
+      <div className="guest-dialog-actions"><button type="button" className="secondary-button" onClick={onClose}>취소</button>
+        <button type="submit" className="primary-button" disabled={invalidHeadcount || invalidAmount}><Check size={16} /> 저장</button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function ParentGuestSummary({ owner, summary, configured, onEdit }) {
+  return <section className="parent-guests" aria-labelledby="parent-guests-title">
+    <header className="plan-section-head">
+      <h2 id="parent-guests-title"><UsersRound size={18} /> {owner} 부모님 하객</h2>
+      <button type="button" className="secondary-button" onClick={onEdit}>{configured ? <Pencil size={15} /> : <Plus size={16} />} {configured ? '수정' : '인원 입력'}</button>
+    </header>
+    <dl className="parent-guest-stats">
+      <div><dt>전체 인원</dt><dd>{summary.people}명</dd></div>
+      <div><dt>실제 참석 인원</dt><dd>{summary.attending}명</dd></div>
+      <div><dt>1인당 평균 축의금</dt><dd>{money(summary.averageGift)}</dd></div>
+      <div><dt>예상 축의금</dt><dd>{money(summary.expected)}</dd></div>
+    </dl>
+  </section>;
+}
+
 export function WeddingGuestsPage({ userId, owners }) {
   const document = usePlanningDocument('wedding_guests', userId, emptyGuestList, { automaticFields: guestFields });
   const [owner, setOwner] = useState(owners[0]);
@@ -219,10 +271,14 @@ export function WeddingGuestsPage({ userId, owners }) {
   const [filter, setFilter] = useState('all');
   const [order, setOrder] = useState('registered');
   const [editing, setEditing] = useState(null);
+  const [parentsOpen, setParentsOpen] = useState(false);
   const [removed, setRemoved] = useState(null);
   const guests = Array.isArray(document.data.guests) ? document.data.guests : [];
   const owned = guests.filter((guest) => guest.owner === owner);
-  const headcount = summarizeGuestHeadcount(owned);
+  const parentEstimates = document.data.parentGuestEstimates;
+  const parentEstimate = parentEstimates?.[owner];
+  const parents = summarizeParentGuests(parentEstimate);
+  const headcount = summarizeGuestHeadcount(owned, parentEstimate);
   const query = search.trim().toLocaleLowerCase();
   const visible = sortWeddingGuests(owned.filter((guest) => (filter === 'all' || (!isCompanyGift(guest) && guest.status === filter)) &&
     [guest.name, guest.relation, guest.memo].some((value) => String(value || '').toLocaleLowerCase().includes(query))), order);
@@ -239,23 +295,29 @@ export function WeddingGuestsPage({ userId, owners }) {
     setEditing(null);
   }
 
+  function saveParentEstimate(estimate) {
+    document.update((current) => ({ ...current, parentGuestEstimates: { ...current.parentGuestEstimates, [owner]: estimate } }), { automatic: true });
+    setParentsOpen(false);
+  }
+
   if (document.mode === 'loading') return <p role="status">축의 명단을 불러오는 중입니다.</p>;
 
   return <section className="planning-view guest-view" aria-label="축의 명단">
     <div className="guest-toolbar">
       <ToggleButtonGroup exclusive size="small" value={owner} aria-label="축의 명단 소유자"
         onChange={(_event, value) => { if (value) { setOwner(value); setSearch(''); setFilter('all'); } }}>
-        {owners.map((name) => <ToggleButton value={name} key={name}>{name} <GuestCount count={name === owner ? headcount : summarizeGuestHeadcount(guests.filter((guest) => guest.owner === name))} /></ToggleButton>)}
+        {owners.map((name) => <ToggleButton value={name} key={name}>{name} <GuestCount count={name === owner ? headcount : summarizeGuestHeadcount(guests.filter((guest) => guest.owner === name), parentEstimates?.[name])} /></ToggleButton>)}
       </ToggleButtonGroup>
       <button className="primary-button" onClick={() => setEditing(blankGuest)}><Plus size={17} /> 명단 추가</button>
     </div>
     <PlanningStorage document={document} automatic />
     <dl className="guest-stats">
       <div><dt>전체 명단</dt><dd><GuestCount count={headcount} showUnit /></dd></div>
-      <div><dt>참석 예정</dt><dd>{headcount.attending}명</dd></div>
-      <div><dt>예상 축의금</dt><dd>{money(owned.reduce((sum, guest) => sum + parseManwon(guest.expected), 0))}</dd></div>
+      <div><dt>참석 인원</dt><dd>{headcount.attending}명</dd></div>
+      <div><dt>예상 축의금</dt><dd>{money(owned.reduce((sum, guest) => sum + parseManwon(guest.expected), parents.expected))}</dd></div>
       <div><dt>받은 축의금</dt><dd>{money(owned.reduce((sum, guest) => sum + parseManwon(guest.received), 0))}</dd></div>
     </dl>
+    <ParentGuestSummary owner={owner} summary={parents} configured={Boolean(parentEstimate)} onEdit={() => setParentsOpen(true)} />
     <div className="guest-filters">
       <label className="guest-search"><Search size={17} /><input type="search" aria-label="명단 검색" placeholder="이름, 관계, 메모 검색" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       <TextField select size="small" label="초대 상태" value={filter} onChange={(event) => setFilter(event.target.value)}>
@@ -284,5 +346,6 @@ export function WeddingGuestsPage({ userId, owners }) {
       </tr>)}</tbody>
     </table></div> : <div className="guest-empty"><ClipboardList size={30} /><h2>{owned.length ? '검색 결과가 없습니다' : `${owner} 님의 명단이 비어 있어요`}</h2></div>}
     {editing && <GuestDialog guest={editing} onClose={() => setEditing(null)} onSave={saveGuest} />}
+    {parentsOpen && <ParentGuestDialog owner={owner} estimate={parentEstimate} onClose={() => setParentsOpen(false)} onSave={saveParentEstimate} />}
   </section>;
 }

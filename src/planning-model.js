@@ -102,20 +102,34 @@ export function sortWeddingGuests(guests, order) {
   });
 }
 
-export function summarizeGuestGifts(guests) {
+export function summarizeParentGuests(estimate) {
+  const count = (value) => {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number >= 0 && number <= 9999 ? number : 0;
+  };
+  const people = count(estimate?.people);
+  const attending = count(estimate?.attending);
+  const averageGift = parseManwon(estimate?.averageGift);
+  const expected = attending * averageGift;
+  return { people, attending, averageGift, expected: Number.isSafeInteger(expected) ? expected : 0 };
+}
+
+export function summarizeGuestGifts(guests, parentGuestEstimates = {}) {
+  const expectedFromParents = Object.values(parentGuestEstimates ?? {}).reduce((sum, entry) => sum + summarizeParentGuests(entry).expected, 0);
   return (Array.isArray(guests) ? guests : []).reduce((totals, guest) => {
     const received = String(guest.received ?? '').trim();
     if (/\d/.test(received)) totals.received += parseManwon(received);
     else totals.expected += parseManwon(guest.expected);
     return totals;
-  }, { received: 0, expected: 0 });
+  }, { received: 0, expected: expectedFromParents });
 }
 
 export function isCompanyGift(guest) {
   return guest.companyPaid === true;
 }
 
-export function summarizeGuestHeadcount(guests) {
+export function summarizeGuestHeadcount(guests, parentEstimate) {
+  const parent = summarizeParentGuests(parentEstimate);
   return guests.reduce((total, guest) => {
     if (isCompanyGift(guest)) total.companies += 1;
     else {
@@ -123,7 +137,7 @@ export function summarizeGuestHeadcount(guests) {
       if (guest.status === 'attending') total.attending += 1;
     }
     return total;
-  }, { people: 0, companies: 0, attending: 0 });
+  }, { people: parent.people, companies: 0, attending: parent.attending });
 }
 
 export function calculateHomeBudget(assetTotal, plan, guestGifts = { received: 0 }) {

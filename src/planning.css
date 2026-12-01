@@ -62,6 +62,16 @@
 .guest-stats div:last-child { border-inline-end: 0; }
 .guest-stats dt { color: var(--plan-muted); font-size: 13px; }
 .guest-stats dd { margin: 4px 0 0; color: var(--plan-ink); font-size: 21px; font-weight: 850; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.parent-guests { padding: 0 15px 12px; border-block: 1px solid var(--plan-line); background: var(--plan-paper); }
+.parent-guests .plan-section-head h2 { margin: 0; }
+.parent-guests .plan-section-head button, .parent-guest-form .guest-dialog-actions button { white-space: nowrap; }
+.parent-guest-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.parent-guest-stats > div { min-width: 0; padding: 8px 10px; border-top: 1px solid var(--plan-line); }
+.parent-guest-stats dt { color: var(--plan-muted); font-size: 12px; word-break: keep-all; }
+.parent-guest-stats dd { margin: 4px 0 0; color: var(--plan-accent); font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.parent-guest-form { padding: 18px; }
+.parent-guest-preview { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-top: 14px; padding: 10px 12px; border-radius: 6px; background: #eaf3ee; color: #16483e; font-size: 14px; }
+.parent-guest-preview strong { font-weight: 850; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .guest-company-count { color: #72501f; font-size: 0.76em; }
 .guest-filters { justify-content: flex-start; }
 .guest-filters .MuiTextField-root { min-width: 142px; background: var(--plan-paper); }
@@ -142,7 +152,7 @@
   .plan-result-main { padding: 15px; }
   .plan-result-main strong { font-size: 25px; }
   .plan-field { grid-template-columns: minmax(0, 1fr) minmax(83px, 105px); }
-  .guest-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guest-stats, .parent-guest-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guest-stats div:nth-child(2) { border-inline-end: 0; }
   .guest-stats div:nth-child(-n+2) { border-bottom: 1px solid var(--plan-line); }
 }
