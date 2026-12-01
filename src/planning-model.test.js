@@ -68,54 +68,44 @@ test('legacy draft comparison detects company designation without marking older 
   assert.deepEqual(preview.data, shared);
 });
 
-test('budget uses received amounts in place of estimates, including explicit zero', () => {
+test('gift totals use received amounts in place of estimates, including explicit zero', () => {
   const gifts = summarizeGuestGifts([
     { owner: '인웅', expected: '30', received: '20' },
     { owner: '운정', expected: '50', received: '' },
     { owner: '운정', expected: '10', received: '0' },
   ]);
   assert.deepEqual(gifts, { received: 200_000, expected: 500_000 });
-  const budget = calculateHomeBudget(10_000_000, { venue: '100', extraGifts: '30', giftsInAssets: '20', target: '1000' }, gifts);
-  assert.equal(budget.listedGifts, 700_000);
-  assert.equal(budget.giftIncome, 1_000_000);
-  assert.equal(budget.weddingGiftCoverage, 1_000_000);
-  assert.equal(budget.giftReserve, 0);
-  assert.equal(budget.maxPrice, 9_800_000);
-  assert.equal(budget.targetBalance, -200_000);
 });
 
-test('already counted gifts can offset only received gifts, not estimates or additions', () => {
+test('the asset exclusion covers only received gifts, not estimates or additions', () => {
   const budget = calculateHomeBudget(10_000_000, { extraGifts: '20', giftsInAssets: '150' }, { received: 200_000, expected: 500_000 });
   assert.equal(budget.giftsInAssets, 200_000);
-  assert.equal(budget.giftReserve, 900_000);
   assert.equal(budget.cash, 9_800_000);
   assert.equal(budget.maxPrice, 9_800_000);
 });
 
-test('gifts cover wedding expenses without adding any surplus to the home budget', () => {
+test('the full wedding and honeymoon costs count even when gifts could cover them', () => {
   const plan = { venue: '2000', honeymoon: '500', reserve: '1000', loan: '30000', target: '60000' };
-  const covered = calculateHomeBudget(400_000_000, plan, { received: 0, expected: 25_000_000 });
-  const surplus = calculateHomeBudget(400_000_000, plan, { received: 0, expected: 35_000_000 });
-  assert.equal(surplus.weddingGiftCoverage, 25_000_000);
-  assert.equal(surplus.weddingOwnCost, 0);
-  assert.equal(surplus.giftReserve, 10_000_000);
-  assert.equal(surplus.cash, 400_000_000);
-  assert.equal(surplus.ownBudget, 390_000_000);
-  assert.equal(surplus.maxPrice, covered.maxPrice);
-  assert.equal(surplus.targetBalance, covered.targetBalance);
+  const baseline = calculateHomeBudget(400_000_000, plan);
+  const withGifts = calculateHomeBudget(400_000_000, { ...plan, extraGifts: '500', weddingGiftAllocations: { venue: 4_000_000 } },
+    { received: 20_000_000, expected: 15_000_000 });
+  assert.deepEqual(withGifts, baseline);
+  assert.equal(withGifts.weddingOwnCost, 25_000_000);
+  assert.equal(withGifts.ownBudget, 365_000_000);
+  assert.equal(withGifts.maxPrice, 665_000_000);
+  assert.equal(withGifts.targetBalance, 65_000_000);
 });
 
-test('only uncovered wedding expenses reduce the original assets', () => {
-  const budget = calculateHomeBudget(100_000_000, { venue: '2000', extraGifts: '500' }, { received: 5_000_000, expected: 0 });
-  assert.equal(budget.weddingGiftCoverage, 10_000_000);
-  assert.equal(budget.weddingOwnCost, 10_000_000);
-  assert.equal(budget.giftReserve, 0);
-  assert.equal(budget.ownBudget, 90_000_000);
+test('gifts explicitly counted in the assets are excluded without lowering the wedding costs', () => {
+  const budget = calculateHomeBudget(100_000_000, { venue: '2000', giftsInAssets: '300' }, { received: 5_000_000 });
+  assert.equal(budget.giftsInAssets, 3_000_000);
+  assert.equal(budget.cash, 97_000_000);
+  assert.equal(budget.weddingOwnCost, 20_000_000);
+  assert.equal(budget.ownBudget, 77_000_000);
 });
 
 test('gifts with no wedding costs are fully reserved, not available for home expenses', () => {
-  const budget = calculateHomeBudget(10_000_000, { tax: '2000', extraGifts: '3000', loan: '30000' });
-  assert.equal(budget.giftReserve, 30_000_000);
+  const budget = calculateHomeBudget(10_000_000, { tax: '2000', loan: '30000' }, { received: 30_000_000 });
   assert.equal(budget.ownBudget, 0);
   assert.equal(budget.outlayGap, 10_000_000);
   assert.equal(budget.maxPrice, 0);
@@ -132,11 +122,10 @@ test('each retirement fund and extra home funds increase own cash and target bal
   assert.equal(funded.targetBalance - original.targetBalance, 55_000_000);
 });
 
-test('extra home funds remain available while excess gifts are fully ring-fenced', () => {
+test('extra home funds remain available without counting gifts as home funds', () => {
   const budget = calculateHomeBudget(100_000_000, { venue: '1000', extraGifts: '3000', retirementInwoong: '1000', extraHomeFunds: '500' });
-  assert.equal(budget.weddingOwnCost, 0);
-  assert.equal(budget.giftReserve, 20_000_000);
-  assert.equal(budget.ownBudget, 115_000_000);
+  assert.equal(budget.weddingOwnCost, 10_000_000);
+  assert.equal(budget.ownBudget, 105_000_000);
 });
 
 test('wedding ledger compares split payments and refunds against the saved cash plan', () => {
