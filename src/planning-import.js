@@ -25,7 +25,7 @@ export function previewPlanningImport(kind, shared, previous, budgetChoices) {
     return { additions: additions.length + newParents.length, changedGuests, data };
   }
 
-  const additions = Object.entries(previous).filter(([key, value]) => key !== 'weddingExpenses' && value != null && value !== '' &&
+  const additions = Object.entries(previous).filter(([key, value]) => key !== 'weddingExpenses' && key !== 'weddingCashSpentByMonth' && value != null && value !== '' &&
     !Object.hasOwn(budgetChoices, key) && (shared[key] == null || shared[key] === ''));
   const expenses = weddingExpenses(shared);
   const seen = new Set(expenses.map(({ id }) => id));
@@ -36,5 +36,8 @@ export function previewPlanningImport(kind, shared, previous, budgetChoices) {
   });
   const data = { ...shared, ...Object.fromEntries(additions) };
   if (newExpenses.length) data.weddingExpenses = [...expenses, ...newExpenses];
-  return { additions: additions.length + newExpenses.length, data };
+  const savedMonths = shared.weddingCashSpentByMonth ?? {};
+  const newMonths = Object.entries(previous.weddingCashSpentByMonth ?? {}).filter(([month]) => !Object.hasOwn(savedMonths, month));
+  if (newMonths.length) data.weddingCashSpentByMonth = { ...savedMonths, ...Object.fromEntries(newMonths) };
+  return { additions: additions.length + newExpenses.length + newMonths.length, data };
 }

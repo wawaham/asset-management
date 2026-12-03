@@ -140,7 +140,7 @@ export function summarizeGuestHeadcount(guests, parentEstimate) {
   }, { people: parent.people, companies: 0, attending: parent.attending });
 }
 
-export function calculateHomeBudget(assetTotal, plan, guestGifts = { received: 0 }) {
+export function calculateHomeBudget(assetTotal, plan, guestGifts = { received: 0 }, assetMonth) {
   const excluded = parseManwon(plan.excluded);
   const reserve = parseManwon(plan.reserve);
   const loan = parseManwon(plan.loan);
@@ -151,14 +151,16 @@ export function calculateHomeBudget(assetTotal, plan, guestGifts = { received: 0
   const addedHomeFunds = retirementInwoong + retirementWoonjung + extraHomeFunds;
   const groupTotals = budgetGroups.map(({ items }) => items.reduce((sum, [key]) => sum + parseManwon(plan[key]), 0));
   const [purchaseFees, weddingOwnCost, move] = groupTotals;
+  const weddingCashSpent = assetMonth ? parseManwon(plan.weddingCashSpentByMonth?.[assetMonth]) : 0;
+  const weddingRemaining = Math.max(0, weddingOwnCost - weddingCashSpent);
   const giftsInAssets = Math.min(guestGifts.received, parseManwon(plan.giftsInAssets));
   // Exclude gifts already counted in assets without offsetting the planned wedding costs.
   const cash = Math.max(0, assetTotal - excluded - giftsInAssets) + addedHomeFunds;
-  const outlays = purchaseFees + weddingOwnCost + move + reserve;
+  const outlays = purchaseFees + weddingRemaining + move + reserve;
   const ownBudget = Math.max(0, cash - outlays);
   const maxPrice = Math.max(0, cash + loan - outlays);
   const outlayGap = Math.max(0, outlays - cash);
   // A mortgage cannot cover more than the purchase price itself.
   const targetBalance = cash + Math.min(loan, target) - outlays - target;
-  return { groupTotals, outlays, cash, ownBudget, maxPrice: outlayGap ? 0 : maxPrice, outlayGap, loan, target, targetBalance, excluded, reserve, giftsInAssets, weddingOwnCost, retirementInwoong, retirementWoonjung, extraHomeFunds, addedHomeFunds };
+  return { groupTotals, outlays, cash, ownBudget, maxPrice: outlayGap ? 0 : maxPrice, outlayGap, loan, target, targetBalance, excluded, reserve, giftsInAssets, weddingOwnCost, weddingRemaining, retirementInwoong, retirementWoonjung, extraHomeFunds, addedHomeFunds };
 }

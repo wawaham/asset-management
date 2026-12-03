@@ -13,15 +13,16 @@ const statuses = {
 const blankGuest = { name: '', relation: '', status: 'uncontacted', expected: '', received: '', memo: '' };
 const emptyGuestList = { guests: [] };
 const guestFields = ['guests', 'parentGuestEstimates'];
+const weddingCashSpentLabel = '현재 자산에 이미 반영된 결혼·신혼여행 현금 지출';
 const guestOrders = {
   registered: '등록순', name: '이름 가나다순', relation: '관계 가나다순',
   expected: '예상 축의금 높은 순', received: '받은 축의금 높은 순',
 };
 
-function MoneyInput({ label, value, onChange, id }) {
+function MoneyInput({ label, value, onChange, id, disabled }) {
   return (
     <span className="plan-money-input">
-      <input id={id} type="text" inputMode="decimal" aria-label={label} value={value ?? ''} placeholder="0"
+      <input id={id} type="text" inputMode="decimal" aria-label={label} value={value ?? ''} placeholder="0" disabled={disabled}
         onChange={(event) => {
           const next = event.target.value.replace(/,/g, '');
           if (/^\d{0,10}(\.\d{0,4})?$/.test(next)) onChange(next);
@@ -65,12 +66,12 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
   const plan = document.data;
   const updateAmount = (key, value) => document.update((current) => ({ ...current, [key]: value }));
   const guestGifts = summarizeGuestGifts(guestDocument.data.guests);
-  const budget = calculateHomeBudget(assetTotal ?? 0, plan, guestGifts);
+  const budget = calculateHomeBudget(assetTotal ?? 0, plan, guestGifts, assetMonth);
   const unfilled = budgetGroups.flatMap(({ items }) => items).filter(([id]) => !plan[id] || plan[id] === '.').length;
   const sourceAvailable = assetTotal !== null;
   const metrics = [
     ['매수 부대비용', budget.groupTotals[0], 'fees'],
-    ['결혼 · 신혼여행 자기부담', budget.weddingOwnCost, 'wedding'],
+    ['남은 결혼 · 신혼여행 비용', budget.weddingRemaining, 'wedding'],
     ['입주 · 신혼 살림', budget.groupTotals[2], 'move'],
     ['비상금', budget.reserve, 'reserve'],
     ['집값에 쓸 자기자금', budget.ownBudget, 'cash'],
@@ -112,6 +113,18 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
             <details className="plan-section plan-expenses" key={group.id} open>
               <summary className="plan-section-head"><h2>{group.label}</h2><span>{money(budget.groupTotals[index])} <ChevronDown size={16} /></span></summary>
               {group.items.map(([id, label, note, href]) => field(id, label, note, href))}
+              {group.id === 'wedding' && <>
+                <div className="plan-field plan-wedding-cash-spent">
+                  <div><label htmlFor="budget-wedding-cash-spent">{weddingCashSpentLabel}</label>
+                    <small>{assetMonth ? `${assetMonth} 저장 자산 기준 · 누적 지출` : '저장된 자산 기록 없음'}</small>
+                    {assetMonth && <small>축의금 지출·자산 미반영 결제 제외</small>}
+                  </div>
+                  <MoneyInput id="budget-wedding-cash-spent" label={weddingCashSpentLabel} disabled={!assetMonth}
+                    value={assetMonth ? plan.weddingCashSpentByMonth?.[assetMonth] : ''}
+                    onChange={(value) => document.update((current) => ({ ...current, weddingCashSpentByMonth: { ...current.weddingCashSpentByMonth, [assetMonth]: value } }))} />
+                </div>
+                <div className="plan-field plan-wedding-remaining"><strong>집값 계산에서 차감할 남은 비용</strong><strong>{money(budget.weddingRemaining)}</strong></div>
+              </>}
             </details>
           ))}
           <PlanningStorage document={document} />
@@ -155,7 +168,7 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
               <div data-negative={budget.targetBalance < 0}><dt>{budget.targetBalance < 0 ? '부족한 자금' : '남는 자금'}</dt><dd>{money(Math.abs(budget.targetBalance))}</dd></div>
             </dl>
           </section>}
-          <p className="plan-footnote">결혼·신혼여행 자기부담은 입력한 비용 전액입니다. 축의금은 결혼 가계부의 별도 재원이며, 남은 축의금은 집값에 쓸 자금에 포함하지 않습니다.</p>
+          <p className="plan-footnote">결혼·신혼여행 비용은 자산에 이미 반영한 현금 지출을 제외한 나머지만 차감합니다. 축의금은 결혼 가계부의 별도 재원이며 집값에 쓸 자금에 포함하지 않습니다.</p>
         </aside>
       </div>
     </section>

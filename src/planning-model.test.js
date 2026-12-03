@@ -124,6 +124,35 @@ test('gifts explicitly counted in the assets are excluded without lowering the w
   assert.equal(budget.ownBudget, 77_000_000);
 });
 
+test('wedding cash spending already reflected in assets does not lower the home purchase budget twice', () => {
+  const plan = { venue: '2000', honeymoon: '500', loan: '30000', target: '60000' };
+  const before = calculateHomeBudget(400_000_000, plan, undefined, '2026-11');
+  const spentPlan = { ...plan, weddingCashSpentByMonth: { '2026-12': '30' } };
+  const after = calculateHomeBudget(399_700_000, spentPlan, undefined, '2026-12');
+  assert.equal(after.weddingOwnCost, 25_000_000);
+  assert.equal(after.weddingRemaining, 24_700_000);
+  assert.equal(after.ownBudget, before.ownBudget);
+  assert.equal(after.maxPrice, before.maxPrice);
+  assert.equal(after.targetBalance, before.targetBalance);
+  assert.deepEqual(summarizeWeddingExpenses(spentPlan), summarizeWeddingExpenses(plan));
+});
+
+test('the adjustment applies only to its asset month and cannot make remaining wedding costs negative', () => {
+  const plan = { venue: '2000', honeymoon: '500', weddingCashSpentByMonth: { '2026-11': '30', '2026-12': '2600' } };
+  assert.equal(calculateHomeBudget(400_000_000, plan, undefined, '2026-11').weddingRemaining, 24_700_000);
+  assert.equal(calculateHomeBudget(400_000_000, plan, undefined, '2027-01').weddingRemaining, 25_000_000);
+  assert.equal(calculateHomeBudget(400_000_000, plan).weddingRemaining, 25_000_000);
+  assert.equal(calculateHomeBudget(374_000_000, plan, undefined, '2026-12').maxPrice, 374_000_000);
+});
+
+test('imports missing wedding cash adjustment months without overwriting existing shared amounts', () => {
+  const shared = { weddingCashSpentByMonth: { '2026-11': '30' } };
+  const previous = { weddingCashSpentByMonth: { '2026-11': '35', '2026-12': '45' } };
+  const result = previewPlanningImport('home_budget', shared, previous, {});
+  assert.equal(result.additions, 1);
+  assert.deepEqual(result.data, { weddingCashSpentByMonth: { '2026-11': '30', '2026-12': '45' } });
+});
+
 test('gifts with no wedding costs are fully reserved, not available for home expenses', () => {
   const budget = calculateHomeBudget(10_000_000, { tax: '2000', loan: '30000' }, { received: 30_000_000 });
   assert.equal(budget.ownBudget, 0);

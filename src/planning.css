@@ -20,6 +20,9 @@
 .plan-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(92px, 142px); align-items: center; gap: 12px; min-height: 53px; padding: 7px 0; border-top: 1px solid #e7ece6; }
 .plan-field label { display: block; font-size: 14px; font-weight: 750; overflow-wrap: anywhere; }
 .plan-field small { display: block; margin-top: 3px; color: var(--plan-muted); font-size: 12px; }
+.plan-wedding-cash-spent :is(label, small) { word-break: keep-all; }
+.plan-wedding-remaining { color: var(--plan-accent); font-size: 14px; }
+.plan-wedding-remaining strong:last-child { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .plan-field a { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; color: var(--plan-accent); font-size: 12px; text-underline-offset: 2px; }
 .plan-money-input { display: flex; align-items: center; gap: 5px; min-width: 0; height: 38px; padding: 0 9px; border: 1px solid #cbd8cf; border-radius: 6px; background: #fff; }
 .plan-money-input:focus-within, .guest-search:focus-within { outline: 2px solid #236e69; outline-offset: 1px; }
@@ -152,6 +155,7 @@
   .plan-result-main { padding: 15px; }
   .plan-result-main strong { font-size: 25px; }
   .plan-field { grid-template-columns: minmax(0, 1fr) minmax(83px, 105px); }
+  .plan-wedding-cash-spent { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .guest-stats, .parent-guest-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guest-stats div:nth-child(2) { border-inline-end: 0; }
   .guest-stats div:nth-child(-n+2) { border-bottom: 1px solid var(--plan-line); }

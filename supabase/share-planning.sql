@@ -37,6 +37,7 @@ declare
   woonjung_budget jsonb;
   merged_budget jsonb;
   parent_estimates jsonb;
+  wedding_cash_spent jsonb;
   choices jsonb;
   ledger_key text;
 begin
@@ -61,7 +62,7 @@ begin
     select coalesce(a.key, b.key) as key, nullif(a.value, '') as a, nullif(b.value, '') as b
     from jsonb_each_text(coalesce(inwoong_budget, '{}')) a
     full join jsonb_each_text(coalesce(woonjung_budget, '{}')) b on a.key = b.key
-    where coalesce(a.key, b.key) not in ('weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations')
+    where coalesce(a.key, b.key) not in ('weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations', 'weddingCashSpentByMonth')
   ), classified as (
     select *, a is not null and b is not null and a <> b as differs from amounts
   )
@@ -88,6 +89,19 @@ begin
       merged_budget := merged_budget || jsonb_build_object(ledger_key, woonjung_budget->ledger_key);
     end if;
   end loop;
+
+  select coalesce(jsonb_object_agg(key, value), '{}') into wedding_cash_spent
+  from (
+    select distinct on (entry.key) entry.key, entry.value
+    from (values (1, inwoong_budget), (2, woonjung_budget)) as drafts(source, data)
+    cross join lateral jsonb_each(
+      case when jsonb_typeof(data->'weddingCashSpentByMonth') = 'object' then data->'weddingCashSpentByMonth' else '{}' end
+    ) entry
+    order by entry.key, drafts.source
+  ) monthly_cash;
+  if wedding_cash_spent <> '{}'::jsonb then
+    merged_budget := merged_budget || jsonb_build_object('weddingCashSpentByMonth', wedding_cash_spent);
+  end if;
 
   insert into public.shared_planning_documents (kind, data, budget_choices)
   values ('home_budget', merged_budget, choices)
