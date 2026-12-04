@@ -47,9 +47,11 @@
 .wedding-preview-fit { margin-inline-start: 3px; }
 .wedding-preview-stage { display: grid; justify-items: center; align-items: start; min-height: min(220px, 48vh); padding: 8px; background: #edf1ef; border-radius: 6px; }
 .wedding-preview-stage p { align-self: center; padding: 0 10px; color: #41594f; font-size: 14px; text-align: center; }
-.wedding-preview-scroll { display: block; min-width: 0; max-height: 66dvh; overflow: auto; overscroll-behavior: contain; }
+.wedding-preview-scroll { display: block; min-width: 0; max-height: 66dvh; overflow: auto; overscroll-behavior: contain; touch-action: none; }
+.wedding-preview-scroll[data-zoomed="true"] { cursor: grab; }
+.wedding-preview-scroll[data-dragging="true"] { cursor: grabbing; }
 .wedding-preview-scroll:focus-visible { outline: 2px solid #28665a; outline-offset: 2px; }
-.wedding-preview-stage img, .wedding-preview-stage canvas { display: block; max-width: none; height: auto; margin-inline: auto; }
+.wedding-preview-stage img, .wedding-preview-stage canvas { display: block; max-width: none; height: auto; margin-inline: auto; user-select: none; }
 .wedding-preview-stage img { width: calc(min(100%, var(--preview-image-width), var(--preview-image-fit)) * var(--preview-scale)); }
 .wedding-preview-stage canvas { width: calc(min(100%, 720px) * var(--preview-scale)); background: #fff; }
 .wedding-preview-stage canvas[data-ready="false"] { display: none; }
