@@ -1,9 +1,10 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { MenuItem, TextField } from '@mui/material';
-import { ChevronDown, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
+import { ChevronDown, Paperclip, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
 import { HomeBudgetPage, money, PlanningStorage } from './planning-pages';
 import { summarizeGuestGifts, summarizeWeddingExpenses, summarizeWeddingGiftAllocations, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
+import { useWeddingDocuments } from './wedding-documents';
 import './wedding-ledger.css';
 
 const emptyBudget = {};
@@ -14,6 +15,7 @@ const alwaysVisibleCategories = new Set(['venue', 'studio', 'weddingExtra']);
 const ExpenseForm = lazy(() => import('./wedding-expense-form'));
 const WeddingBudgetForm = lazy(() => import('./wedding-budget-form'));
 const PropertyChecklistPage = lazy(() => import('./property-checklist-page'));
+const WeddingDocumentsPage = lazy(() => import('./wedding-documents-page'));
 
 function today() {
   const date = new Date();
@@ -62,7 +64,7 @@ function BudgetBreakdown({ categories }) {
   );
 }
 
-function WeddingLedgerPage({ document, userId }) {
+function WeddingLedgerPage({ document, userId, documentsStore, onOpenWeddingDocuments }) {
   const guestDocument = usePlanningDocument('wedding_guests', userId, emptyGuestList, { readOnly: true });
   const [editor, setEditor] = useState(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
@@ -74,6 +76,10 @@ function WeddingLedgerPage({ document, userId }) {
   if (document.mode === 'loading' || guestDocument.mode === 'loading') return <p role="status">결혼 가계부를 불러오는 중입니다.</p>;
 
   const records = weddingLedgerExpenses(document.data);
+  const documentCounts = new Map();
+  for (const { expense_id } of documentsStore.status === 'ready' ? documentsStore.documents : []) {
+    if (expense_id) documentCounts.set(expense_id, (documentCounts.get(expense_id) ?? 0) + 1);
+  }
   const gifts = summarizeGuestGifts(guestDocument.savedData.guests, guestDocument.savedData.parentGuestEstimates);
   const summary = summarizeWeddingExpenses(document.data, document.savedData);
   const funding = summarizeWeddingGiftAllocations(document.data.weddingGiftAllocations, gifts);
@@ -169,7 +175,11 @@ function WeddingLedgerPage({ document, userId }) {
         {filtered.length ? <ul className="ledger-entries">
           {filtered.map((entry) => <li className="ledger-entry" key={entry.id}>
             <time dateTime={entry.date}>{entry.date.replaceAll('-', '.')}</time>
-            <div className="ledger-entry-text"><strong>{entry.title}</strong><small>{categoryNames[entry.category]}</small>{entry.note && <p>{entry.note}</p>}</div>
+            <div className="ledger-entry-text"><strong>{entry.title}</strong><small>{categoryNames[entry.category]}</small>{entry.note && <p>{entry.note}</p>}
+              {documentCounts.has(entry.id) && <button type="button" className="ledger-document-link" aria-label={`${entry.title} 서류 ${documentCounts.get(entry.id)}개`} onClick={() => onOpenWeddingDocuments(entry.id)}>
+                <Paperclip size={14} /> 서류 {documentCounts.get(entry.id)}개
+              </button>}
+            </div>
             <div className="ledger-entry-amount" data-refund={entry.kind === 'refund'}>
               {money(weddingExpenseAmount(entry))}{entry.kind === 'refund' && <small>환불</small>}
             </div>
@@ -190,10 +200,14 @@ function WeddingLedgerPage({ document, userId }) {
   );
 }
 
-export function HomePlanningPages({ page, userId, ...budgetProps }) {
+export function HomePlanningPages({ page, userId, weddingDocumentExpenseId, onOpenWeddingDocuments, ...budgetProps }) {
   const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticFields: automaticPlanningFields });
+  const documentsStore = useWeddingDocuments(userId, page === 'ledger' || page === 'wedding-documents');
   if (page === 'property-checklist') return <Suspense fallback={<p role="status">매수 체크리스트를 여는 중입니다.</p>}><PropertyChecklistPage document={document} /></Suspense>;
+  if (page === 'wedding-documents') return <Suspense fallback={<p role="status">결혼 서류함을 여는 중입니다.</p>}>
+    <WeddingDocumentsPage key={weddingDocumentExpenseId} store={documentsStore} expenses={document.scope === 'shared' ? weddingLedgerExpenses(document.savedData) : []} initialExpenseId={weddingDocumentExpenseId} />
+  </Suspense>;
   return page === 'ledger'
-    ? <WeddingLedgerPage document={document} userId={userId} />
+    ? <WeddingLedgerPage document={document} userId={userId} documentsStore={documentsStore} onOpenWeddingDocuments={onOpenWeddingDocuments} />
     : <HomeBudgetPage {...budgetProps} document={document} userId={userId} />;
 }

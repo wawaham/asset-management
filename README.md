@@ -53,6 +53,8 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 **매수 체크리스트**에서는 아파트마다 현장 상태, 가격·자금, 서류·권리, 서명·송금 전 확인 사항을 기록합니다. 상태와 비고는 기존 공유 설정으로 저장되며, 내 집 예산 금액을 바꾸지 않습니다. 기존에 공유 설정을 마쳤다면 추가 SQL은 필요하지 않습니다.
 
+**결혼 서류**는 PDF, JPG, PNG, WebP를 파일당 6MB까지 올려 분류하고 결혼 가계부 지출에 연결합니다. 기존 공유 멤버만 서류를 열 수 있습니다. 최초 한 번 Supabase SQL Editor에서 `supabase/migrations/20261204000100_create_wedding_documents.sql`을 실행해 비공개 저장소를 설정합니다.
+
 ## GitHub Pages 배포
 
 `.github/workflows/deploy.yml`이 포함되어 있습니다. GitHub 레포에 `main` 브랜치로 푸시하면 자동으로 빌드하고 GitHub Pages에 배포합니다.

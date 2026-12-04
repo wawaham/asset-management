@@ -1,0 +1,135 @@
+import React, { useState } from 'react';
+import { Dialog, MenuItem, TextField } from '@mui/material';
+import { Download, FileText, Lock, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { money } from './planning-pages';
+import { checkWeddingDocumentFile, weddingDocumentMimeTypes, weddingDocumentTypes } from './wedding-documents';
+import './wedding-documents.css';
+
+const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
+
+function DocumentForm({ entry, expenses, onSave, onClose }) {
+  const [draft, setDraft] = useState(() => ({ title: '', category: 'contract', expense_id: '', ...entry }));
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || !draft.title.trim()) return;
+    setBusy(true);
+    setError('');
+    try { await onSave(draft, file); onClose(); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  return <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby="wedding-doc-form-title">
+    <form className="wedding-doc-form" onSubmit={submit}>
+      <header className="guest-dialog-head"><h2 id="wedding-doc-form-title">{draft.id ? '서류 정보 수정' : '결혼 서류 올리기'}</h2>
+        <button type="button" className="icon-button" aria-label="닫기" onClick={onClose} disabled={busy}><X size={17} /></button>
+      </header>
+      <div className="wedding-doc-form-fields">
+        {!draft.id && <label className="wedding-doc-file-picker">
+          <Upload size={18} /><span><strong>{file?.name || '파일 선택'}</strong><small>PDF, JPG, PNG, WebP · 최대 6MB</small></span>
+          <input className="sr-only" aria-label="서류 파일" type="file" accept={weddingDocumentMimeTypes.join(',')} disabled={busy}
+            onChange={(event) => {
+              const selected = event.target.files?.[0];
+              if (!selected) return;
+              const message = checkWeddingDocumentFile(selected);
+              setError(message);
+              setFile(message ? null : selected);
+              if (!message && !draft.title) set('title', selected.name.replace(/\.[^.]+$/, '').slice(0, 120));
+            }} />
+        </label>}
+        <TextField fullWidth required size="small" label="서류 이름" value={draft.title} onChange={(event) => set('title', event.target.value)} disabled={busy}
+          slotProps={{ htmlInput: { maxLength: 120 } }} />
+        <TextField select size="small" label="분류" value={draft.category} onChange={(event) => set('category', event.target.value)} disabled={busy}>
+          {Object.entries(weddingDocumentTypes).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+        </TextField>
+        <TextField select size="small" label="관련 지출" value={draft.expense_id ?? ''} onChange={(event) => set('expense_id', event.target.value)} disabled={busy}>
+          <MenuItem value="">연결 없음</MenuItem>
+          {draft.expense_id && !expenses.some(({ id }) => id === draft.expense_id) && <MenuItem value={draft.expense_id}>삭제된 지출</MenuItem>}
+          {expenses.map(({ id, title, date, amount }) => <MenuItem key={id} value={id}>{date} · {title} · {money(amount)}</MenuItem>)}
+        </TextField>
+      </div>
+      {error && <p className="wedding-doc-error" role="alert">{error}</p>}
+      <div className="guest-dialog-actions">
+        <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>취소</button>
+        <button type="submit" className="primary-button" disabled={busy || !draft.title.trim() || (!draft.id && !file)}>{busy ? '저장 중' : draft.id ? '저장' : '업로드'}</button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+export default function WeddingDocumentsPage({ store, expenses, initialExpenseId }) {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
+  const [expenseId, setExpenseId] = useState(initialExpenseId || '');
+  const [editor, setEditor] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [message, setMessage] = useState(null);
+  const ready = store.status === 'ready';
+  const expenseById = new Map(expenses.map((entry) => [entry.id, entry]));
+  const search = query.trim().toLocaleLowerCase('ko-KR');
+  const filtered = store.documents.filter((entry) => (category === 'all' || category === entry.category) &&
+    (!expenseId || expenseId === entry.expense_id) && (!search || `${entry.title} ${entry.file_name}`.toLocaleLowerCase('ko-KR').includes(search)));
+  const statuses = {
+    loading: '서류를 불러오는 중입니다.', unavailable: '계정 연결이 필요한 저장소입니다.', denied: '이 계정은 공유 서류에 접근할 수 없습니다.',
+    setup: '비공개 서류 저장소가 아직 설정되지 않았습니다.', error: '서류를 불러오지 못했습니다.',
+  };
+
+  async function action(entry, run, success) {
+    setMessage(null);
+    setBusyId(entry.id);
+    try { await run(entry); if (success) setMessage({ text: success }); }
+    catch (error) { setMessage({ text: error.message, error: true }); }
+    finally { setBusyId(null); }
+  }
+
+  return <section className="planning-view wedding-documents" aria-label="결혼 서류">
+    <header className="wedding-doc-toolbar">
+      <div><h2>결혼 서류함</h2><p><Lock size={14} /> 인웅 · 운정 비공개{ready && ` · ${store.documents.length}개`}</p></div>
+      <button type="button" className="primary-button" disabled={!ready} onClick={() => setEditor({ expense_id: expenseById.has(expenseId) ? expenseId : '' })}><Plus size={17} /> 서류 올리기</button>
+    </header>
+    {message && <p className={message.error ? 'wedding-doc-error' : 'wedding-doc-message'} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+    {!ready ? <div className="wedding-doc-empty" role="status"><Lock size={24} /><strong>{statuses[store.status]}</strong>
+      {['setup', 'error'].includes(store.status) && <button type="button" className="secondary-button" onClick={store.refresh}>다시 확인</button>}
+    </div> : <>
+      <div className="wedding-doc-filters">
+        <label className="guest-search"><Search size={16} /><input type="search" aria-label="서류 검색" placeholder="서류 이름 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <TextField select size="small" label="분류" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <MenuItem value="all">전체 분류</MenuItem>{Object.entries(weddingDocumentTypes).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
+        </TextField>
+        {expenseId && <button type="button" className="secondary-button wedding-doc-filter-chip" onClick={() => setExpenseId('')}>{expenseById.get(expenseId)?.title ?? '연결된 지출'} <X size={14} /></button>}
+      </div>
+      {filtered.length ? <ul className="wedding-doc-list">
+        {filtered.map((entry) => <li key={entry.id}>
+          <FileText size={21} className="wedding-doc-file-icon" />
+          <div className="wedding-doc-name"><strong>{entry.title}</strong><small>{entry.file_name}</small>
+            {entry.expense_id && <small>{expenseById.get(entry.expense_id)?.title ?? '삭제된 지출'}</small>}</div>
+          <div className="wedding-doc-meta"><span>{weddingDocumentTypes[entry.category]}</span><small>{dateFormat.format(new Date(entry.created_at))}</small></div>
+          <div className="guest-row-actions">
+            <button type="button" className="icon-button" title="다운로드" aria-label={`${entry.title} 다운로드`} disabled={busyId !== null}
+              onClick={() => action(entry, store.downloadDocument)}><Download size={17} /></button>
+            <button type="button" className="icon-button" title="수정" aria-label={`${entry.title} 수정`} onClick={() => setEditor(entry)}><Pencil size={16} /></button>
+            <button type="button" className="icon-button guest-delete" title="삭제" aria-label={`${entry.title} 삭제`} onClick={() => setDeleting(entry)}><Trash2 size={16} /></button>
+          </div>
+        </li>)}
+      </ul> : <div className="wedding-doc-empty"><FileText size={26} /><strong>{store.documents.length ? '조건에 맞는 서류가 없습니다.' : '아직 올린 서류가 없습니다.'}</strong></div>}
+    </>}
+    {editor && <DocumentForm entry={editor} expenses={expenses} onClose={() => setEditor(null)} onSave={async (draft, file) => {
+      await store.saveDocument(draft, file);
+      setMessage({ text: draft.id ? '서류 정보를 저장했습니다.' : '서류를 올렸습니다.' });
+    }} />}
+    {deleting && <Dialog open onClose={busyId ? undefined : () => setDeleting(null)} maxWidth="xs" fullWidth aria-labelledby="wedding-doc-delete-title">
+      <div className="wedding-doc-form"><header className="guest-dialog-head"><h2 id="wedding-doc-delete-title">결혼 서류 삭제</h2></header>
+        <p><strong>{deleting.title}</strong> 파일을 삭제할까요? 연결된 지출은 유지됩니다.</p>
+        <div className="guest-dialog-actions"><button type="button" autoFocus className="secondary-button" disabled={busyId !== null} onClick={() => setDeleting(null)}>취소</button>
+          <button type="button" className="primary-button" disabled={busyId !== null} onClick={() => action(deleting, async ({ id }) => {
+            try { await store.deleteDocument(id); } finally { setDeleting(null); }
+          }, '서류를 삭제했습니다.')}>{busyId ? '삭제 중' : '삭제'}</button></div>
+      </div>
+    </Dialog>}
+  </section>;
+}

@@ -148,3 +148,17 @@
   .ledger-category progress::-webkit-progress-value { transition: none; }
   .ledger-budget-disclosure summary svg { transition: none; }
 }
+.ledger-entry-text .ledger-document-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid #cdded8;
+  border-radius: 6px;
+  background: #edf5f2;
+  color: #1d594c;
+  font-size: 12px;
+  font-weight: 750;
+}
+.ledger-entry-text .ledger-document-link:hover { background: #e0eee9; }

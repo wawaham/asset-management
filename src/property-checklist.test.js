@@ -17,6 +17,14 @@ test('progress counts verified and non-applicable items without counting follow-
   });
 });
 
+test('the purchase checklist covers the separate proofs and contingencies from the apartment comparison', () => {
+  const keys = new Set(checklistGroups.flatMap(({ items }) => items.map(([id]) => id)));
+  for (const key of ['existing-deposit', 'purchase-ownership', 'mortgage-release', 'registered-households',
+    'tax-certificates', 'broker-guarantee', 'loan-condition', 'permit-condition', 'changes-before-transfer', 'signed-copy']) {
+    assert.ok(keys.has(key), key);
+  }
+});
+
 test('checklist imports preserve existing records and add only previously unseen apartments', () => {
   const existing = { id: 'same', name: 'Existing', entries: { owner: { status: 'followup', note: 'Check authority' } } };
   const added = { id: 'other', name: 'Other', entries: {} };

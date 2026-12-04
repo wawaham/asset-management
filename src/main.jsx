@@ -39,6 +39,7 @@ import {
   Percent,
   Plus,
   ReceiptText,
+  FolderOpen,
   Save,
   Sparkles,
   Trash2,
@@ -713,6 +714,7 @@ function clearStoredSupabaseSession() {
 
 function App() {
   const [page, setPage] = useState('assets');
+  const [weddingDocumentExpenseId, setWeddingDocumentExpenseId] = useState('');
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(!isSupabaseReady);
   const [month, setMonth] = useState(() => getPreferredAssetMonth(sampleSnapshots));
@@ -849,6 +851,7 @@ function App() {
     tips: '부동산 꿀팁',
     budget: '내 집 예산',
     ledger: '결혼 가계부',
+    'wedding-documents': '결혼 서류',
     guests: '축의 명단',
   };
 
@@ -1062,6 +1065,13 @@ function App() {
     requestNavigation(() => setPage(nextPage));
   }
 
+  function openWeddingDocuments(expenseId = '') {
+    requestNavigation(() => {
+      setWeddingDocumentExpenseId(expenseId);
+      setPage('wedding-documents');
+    });
+  }
+
   function changeMonth(nextMonth) {
     if (nextMonth === month) return;
     requestNavigation(() => setMonth(nextMonth));
@@ -1134,6 +1144,9 @@ function App() {
             </button>
             <button className={page === 'ledger' ? 'active' : ''} aria-current={page === 'ledger' ? 'page' : undefined} onClick={() => navigateToPage('ledger')}>
               <ReceiptText size={16} /> 결혼 가계부
+            </button>
+            <button className={page === 'wedding-documents' ? 'active' : ''} aria-current={page === 'wedding-documents' ? 'page' : undefined} onClick={() => openWeddingDocuments()}>
+              <FolderOpen size={16} /> 결혼 서류
             </button>
             <button className={page === 'guests' ? 'active' : ''} aria-current={page === 'guests' ? 'page' : undefined} onClick={() => navigateToPage('guests')}>
               <Heart size={16} /> 축의 명단
@@ -1310,8 +1323,9 @@ function App() {
         <LtvCalculator />
       ) : page === 'visits' ? (
         <VisitBoard session={session} />
-      ) : page === 'budget' || page === 'ledger' || page === 'property-checklist' ? (
-        <HomePlanningPages key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} />
+      ) : ['budget', 'ledger', 'property-checklist', 'wedding-documents'].includes(page) ? (
+        <HomePlanningPages key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading}
+          weddingDocumentExpenseId={weddingDocumentExpenseId} onOpenWeddingDocuments={openWeddingDocuments} />
       ) : page === 'guests' ? (
         <WeddingGuestsPage key={session?.user.id} userId={session?.user.id} owners={partners} />
       ) : (
