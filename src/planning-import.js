@@ -1,4 +1,4 @@
-import { isCompanyGift, weddingExpenses } from './planning-model.js';
+import { isCompanyGift } from './planning-model.js';
 
 export function previewPlanningImport(kind, shared, previous, budgetChoices) {
   if (kind === 'wedding_guests') {
@@ -25,19 +25,25 @@ export function previewPlanningImport(kind, shared, previous, budgetChoices) {
     return { additions: additions.length + newParents.length, changedGuests, data };
   }
 
-  const additions = Object.entries(previous).filter(([key, value]) => key !== 'weddingExpenses' && key !== 'weddingCashSpentByMonth' && value != null && value !== '' &&
+  const itemLists = ['weddingExpenses', 'propertyChecklists'];
+  const additions = Object.entries(previous).filter(([key, value]) => !itemLists.includes(key) && key !== 'weddingCashSpentByMonth' && value != null && value !== '' &&
     !Object.hasOwn(budgetChoices, key) && (shared[key] == null || shared[key] === ''));
-  const expenses = weddingExpenses(shared);
-  const seen = new Set(expenses.map(({ id }) => id));
-  const newExpenses = weddingExpenses(previous).filter(({ id }) => {
-    if (!id || seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
   const data = { ...shared, ...Object.fromEntries(additions) };
-  if (newExpenses.length) data.weddingExpenses = [...expenses, ...newExpenses];
+  let newItemCount = 0;
+  for (const key of itemLists) {
+    const saved = Array.isArray(shared[key]) ? shared[key] : [];
+    const previousItems = Array.isArray(previous[key]) ? previous[key] : [];
+    const seen = new Set(saved.map(({ id }) => id));
+    const newItems = previousItems.filter(({ id }) => {
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    if (newItems.length) data[key] = [...saved, ...newItems];
+    newItemCount += newItems.length;
+  }
   const savedMonths = shared.weddingCashSpentByMonth ?? {};
   const newMonths = Object.entries(previous.weddingCashSpentByMonth ?? {}).filter(([month]) => !Object.hasOwn(savedMonths, month));
   if (newMonths.length) data.weddingCashSpentByMonth = { ...savedMonths, ...Object.fromEntries(newMonths) };
-  return { additions: additions.length + newExpenses.length + newMonths.length, data };
+  return { additions: additions.length + newItemCount + newMonths.length, data };
 }

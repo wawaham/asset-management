@@ -240,6 +240,15 @@ h2 {
   .page-tabs button svg { width: 14px; }
 }
 
+@media (max-width: 420px) {
+  .page-tabs .property-checklist-tab { gap: 4px; padding-inline: 2px; font-size: 11px; white-space: nowrap; }
+  .page-tabs .property-checklist-tab svg { width: 14px; }
+}
+
+@media (max-width: 360px) {
+  .page-tabs .property-checklist-tab svg { display: none; }
+}
+
 .month-control input {
   width: 100%;
   border: 0;

@@ -17,6 +17,7 @@ import {
   ChevronRight,
   CircleHelp,
   CircleDollarSign,
+  ClipboardCheck,
   ClipboardList,
   Database,
   Edit3,
@@ -48,7 +49,7 @@ import {
 import { supabase, isSupabaseReady } from './supabase';
 import { getAssetMonthContext } from './asset-months';
 import { WeddingGuestsPage } from './planning-pages';
-import { BudgetPlanningPage } from './wedding-ledger';
+import { HomePlanningPages } from './wedding-ledger';
 import './styles.css';
 
 const partners = ['인웅', '운정'];
@@ -844,6 +845,7 @@ function App() {
     assets: '월별 자산 현황',
     ltv: 'LTV 계산기',
     visits: '임장 노트',
+    'property-checklist': '매수 체크리스트',
     tips: '부동산 꿀팁',
     budget: '내 집 예산',
     ledger: '결혼 가계부',
@@ -1120,6 +1122,9 @@ function App() {
               <ClipboardList size={16} />
               임장 노트
             </button>
+            <button className={page === 'property-checklist' ? 'property-checklist-tab active' : 'property-checklist-tab'} aria-current={page === 'property-checklist' ? 'page' : undefined} onClick={() => navigateToPage('property-checklist')}>
+              <ClipboardCheck size={16} /> 매수 체크리스트
+            </button>
             <button className={page === 'tips' ? 'active' : ''} onClick={() => navigateToPage('tips')}>
               <FileText size={16} />
               부동산 꿀팁
@@ -1305,8 +1310,8 @@ function App() {
         <LtvCalculator />
       ) : page === 'visits' ? (
         <VisitBoard session={session} />
-      ) : page === 'budget' || page === 'ledger' ? (
-        <BudgetPlanningPage key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} />
+      ) : page === 'budget' || page === 'ledger' || page === 'property-checklist' ? (
+        <HomePlanningPages key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading} />
       ) : page === 'guests' ? (
         <WeddingGuestsPage key={session?.user.id} userId={session?.user.id} owners={partners} />
       ) : (

@@ -8,11 +8,12 @@ import './wedding-ledger.css';
 
 const emptyBudget = {};
 const emptyGuestList = { guests: [] };
-const ledgerFields = ['weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations'];
+const automaticPlanningFields = ['weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations', 'propertyChecklists'];
 const categoryNames = Object.fromEntries(weddingLedgerItems);
 const alwaysVisibleCategories = new Set(['venue', 'studio', 'weddingExtra']);
 const ExpenseForm = lazy(() => import('./wedding-expense-form'));
 const WeddingBudgetForm = lazy(() => import('./wedding-budget-form'));
+const PropertyChecklistPage = lazy(() => import('./property-checklist-page'));
 
 function today() {
   const date = new Date();
@@ -189,8 +190,9 @@ function WeddingLedgerPage({ document, userId }) {
   );
 }
 
-export function BudgetPlanningPage({ page, userId, ...budgetProps }) {
-  const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticFields: ledgerFields });
+export function HomePlanningPages({ page, userId, ...budgetProps }) {
+  const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticFields: automaticPlanningFields });
+  if (page === 'property-checklist') return <Suspense fallback={<p role="status">매수 체크리스트를 여는 중입니다.</p>}><PropertyChecklistPage document={document} /></Suspense>;
   return page === 'ledger'
     ? <WeddingLedgerPage document={document} userId={userId} />
     : <HomeBudgetPage {...budgetProps} document={document} userId={userId} />;
