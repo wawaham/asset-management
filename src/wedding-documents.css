@@ -41,13 +41,19 @@
 .wedding-preview-filename svg { flex: none; color: #367064; }
 .wedding-preview-actions, .wedding-preview-pager { display: flex; align-items: center; gap: 5px; }
 .wedding-preview-pager span { min-width: 65px; text-align: center; font-variant-numeric: tabular-nums; color: #435b53; font-size: 12px; }
+.wedding-preview-controls { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 5px 12px; min-width: 0; }
+.wedding-preview-zoom { display: flex; align-items: center; gap: 4px; }
+.wedding-preview-zoom output { min-width: 43px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: #435b53; }
+.wedding-preview-fit { margin-inline-start: 3px; }
 .wedding-preview-stage { display: grid; justify-items: center; align-items: start; min-height: min(220px, 48vh); padding: 8px; background: #edf1ef; border-radius: 6px; }
 .wedding-preview-stage p { align-self: center; padding: 0 10px; color: #41594f; font-size: 14px; text-align: center; }
-.wedding-preview-stage img { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; }
-.wedding-preview-stage canvas { display: block; width: 100%; max-width: 720px; height: auto; background: #fff; }
+.wedding-preview-scroll { display: block; min-width: 0; max-height: 66dvh; overflow: auto; overscroll-behavior: contain; }
+.wedding-preview-scroll:focus-visible { outline: 2px solid #28665a; outline-offset: 2px; }
+.wedding-preview-stage img, .wedding-preview-stage canvas { display: block; max-width: none; height: auto; margin-inline: auto; }
+.wedding-preview-stage img { width: calc(min(100%, var(--preview-image-width), var(--preview-image-fit)) * var(--preview-scale)); }
+.wedding-preview-stage canvas { width: calc(min(100%, 720px) * var(--preview-scale)); background: #fff; }
 .wedding-preview-stage canvas[data-ready="false"] { display: none; }
 .wedding-pdf { display: grid; gap: 7px; min-width: 0; }
-.wedding-pdf > nav { justify-self: center; }
 
 @media (max-width: 540px) {
   .wedding-doc-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }

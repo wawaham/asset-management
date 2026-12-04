@@ -1,15 +1,19 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Dialog } from '@mui/material';
 import { ChevronLeft, ChevronRight, Download, FileText, X } from 'lucide-react';
 import { weddingDocumentFiles } from './wedding-document-files';
 import { downloadWeddingFile } from './wedding-documents';
+import WeddingPreviewZoom, { defaultPreviewZoom } from './wedding-preview-zoom';
 
 const WeddingPdfPreview = lazy(() => import('./wedding-pdf-preview'));
 
 function FilePreview({ file, loadFile }) {
   const [blob, setBlob] = useState(null);
   const [image, setImage] = useState('');
+  const [imageSize, setImageSize] = useState(null);
+  const [zoom, setZoom] = useState(defaultPreviewZoom);
   const [error, setError] = useState('');
+  const stage = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -26,10 +30,26 @@ function FilePreview({ file, loadFile }) {
   }, [file, loadFile]);
 
   if (blob) return <Suspense fallback={<div className="wedding-preview-stage"><p role="status">PDF를 준비하는 중입니다.</p></div>}><WeddingPdfPreview blob={blob} /></Suspense>;
+  if (image && !error) return <>
+    {imageSize && <div className="wedding-preview-controls">
+      <WeddingPreviewZoom zoom={zoom} onChange={setZoom} onFit={() => {
+        setZoom(defaultPreviewZoom);
+        stage.current.scrollTo(0, 0);
+      }} />
+    </div>}
+    <div className="wedding-preview-stage wedding-preview-scroll" ref={stage} role="region" aria-label="이미지 미리보기" tabIndex={0}
+      style={{
+        '--preview-scale': zoom / 100,
+        '--preview-image-width': imageSize ? `${imageSize.width}px` : '100%',
+        '--preview-image-fit': imageSize ? `${60 * imageSize.width / imageSize.height}dvh` : '100%',
+      }}>
+      <img src={image} alt={file.file_name}
+        onLoad={({ currentTarget }) => setImageSize({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })}
+        onError={() => setError('이미지를 표시하지 못했습니다. 파일을 내려받아 확인해 주세요.')} />
+    </div>
+  </>;
   return <div className="wedding-preview-stage">
-    {error ? <p role="alert">{error}</p> : image ? <img src={image} alt={file.file_name}
-      onError={() => setError('이미지를 표시하지 못했습니다. 파일을 내려받아 확인해 주세요.')} />
-      : <p role="status">미리보기를 불러오는 중입니다.</p>}
+    {error ? <p role="alert">{error}</p> : <p role="status">미리보기를 불러오는 중입니다.</p>}
   </div>;
 }
 
