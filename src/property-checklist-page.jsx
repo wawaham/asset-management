@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Dialog, MenuItem, TextField } from '@mui/material';
 import { ArrowUpRight, Building2, ChevronDown, ClipboardCheck, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PlanningStorage } from './planning-pages';
-import { checklistGroups, checklistProgress, checklistSources, checklistStates } from './property-checklist';
+import { checklistGroups, checklistProgress, checklistSources, checklistStates, savedLegacyChecklistItems } from './property-checklist';
 import './property-checklist.css';
 
 function PropertyDialog({ property, onClose, onSave }) {
@@ -68,6 +68,7 @@ export default function PropertyChecklistPage({ document }) {
   const properties = Array.isArray(document.data.propertyChecklists) ? document.data.propertyChecklists : [];
   const active = properties.find(({ id }) => id === selectedId) ?? properties[0];
   const progress = active && checklistProgress(active.entries);
+  const legacyItems = savedLegacyChecklistItems(active?.entries);
 
   function updateProperties(updater) {
     document.update((current) => ({ ...current, propertyChecklists: updater(current.propertyChecklists ?? []) }), { automatic: true });
@@ -81,6 +82,10 @@ export default function PropertyChecklistPage({ document }) {
   function updateEntry(itemId, patch) {
     updateProperties((list) => list.map((property) => property.id === active.id
       ? { ...property, entries: { ...property.entries, [itemId]: { ...property.entries?.[itemId], ...patch } } } : property));
+  }
+  function renderItems(items) {
+    return <ul>{items.map((item) => <ChecklistItem key={item[0]} item={item} entry={active.entries?.[item[0]]}
+      onChange={(patch) => updateEntry(item[0], patch)} />)}</ul>;
   }
 
   if (document.mode === 'loading') return <p role="status">매수 체크리스트를 불러오는 중입니다.</p>;
@@ -115,12 +120,15 @@ export default function PropertyChecklistPage({ document }) {
           <div><strong>{progress.resolved}/{progress.total} 처리</strong><span>확인 완료 {progress.done} · 해당 없음 {progress.na} · 추가 확인 {progress.followup}</span></div>
           <progress max={progress.total} value={progress.resolved} aria-label="체크리스트 처리 진행률" />
         </div>
+        {legacyItems.length > 0 && <details className="checklist-group">
+          <summary><h3>기존 통합 기록</h3><span>{legacyItems.length}개<ChevronDown size={17} /></span></summary>
+          {renderItems(legacyItems)}
+        </details>}
         {checklistGroups.map((group, index) => {
           const counts = checklistProgress(active.entries, [group]);
           return <details key={group.id} className="checklist-group" open={index === 0 ? true : undefined}>
             <summary><h3>{group.title}</h3><span>{group.critical && <b>우선 확인</b>}{counts.resolved}/{counts.total}<ChevronDown size={17} /></span></summary>
-            <ul>{group.items.map((item) => <ChecklistItem key={item[0]} item={item} entry={active.entries?.[item[0]]}
-              onChange={(patch) => updateEntry(item[0], patch)} />)}</ul>
+            {renderItems(group.items)}
           </details>;
         })}
         <footer className="checklist-sources"><strong>공식 확인 자료</strong>{checklistSources.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer">{label}<ArrowUpRight size={13} /></a>)}</footer>
