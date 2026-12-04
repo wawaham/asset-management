@@ -8,7 +8,9 @@
 .wedding-doc-filters .MuiTextField-root { min-width: 138px; }
 .wedding-doc-filters .wedding-doc-filter-chip { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; text-align: start; }
 .wedding-doc-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--plan-line); background: var(--plan-paper); }
-.wedding-doc-list li { display: grid; grid-template-columns: 25px minmax(0, 1fr) minmax(100px, 0.3fr) auto; align-items: center; gap: 10px; min-height: 62px; padding: 10px 12px; border-bottom: 1px solid var(--plan-line); }
+.wedding-doc-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, 0.3fr) auto; align-items: center; gap: 10px; min-height: 62px; padding: 10px 12px; border-bottom: 1px solid var(--plan-line); }
+.wedding-doc-open { display: grid; grid-template-columns: 25px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 38px; min-width: 0; padding: 0; border: 0; background: none; text-align: start; }
+.wedding-doc-open:hover strong { color: var(--plan-accent); text-decoration: underline; text-underline-offset: 3px; }
 .wedding-doc-file-icon { color: var(--plan-accent); }
 .wedding-doc-name, .wedding-doc-meta { display: grid; min-width: 0; gap: 3px; overflow-wrap: anywhere; font-size: 13px; }
 .wedding-doc-name strong { color: var(--plan-ink); font-size: 14px; }
@@ -20,16 +22,38 @@
 .wedding-doc-form { display: grid; gap: 15px; padding: 18px; overflow-wrap: anywhere; }
 .wedding-doc-form > p:not(.wedding-doc-error) { margin: 0; font-size: 14px; line-height: 1.5; }
 .wedding-doc-form-fields { display: grid; gap: 15px; min-width: 0; }
-.wedding-doc-file-picker { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 12px; color: #1d594c; background: #eff6f3; border: 1px dashed #9fbab2; border-radius: 7px; cursor: pointer; }
-.wedding-doc-file-picker:hover { background: #e5f1eb; }
+.wedding-doc-file-picker { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 82px; padding: 11px 12px; color: #1d594c; background: #eff6f3; border: 1px dashed #9fbab2; border-radius: 7px; cursor: pointer; }
+.wedding-doc-file-picker:hover, .wedding-doc-file-picker[data-dragging="true"] { background: #e0efe8; border-color: #28665a; }
+.wedding-doc-file-picker[data-busy="true"] { cursor: wait; opacity: 0.65; }
 .wedding-doc-file-picker:focus-within { outline: 2px solid #28665a; outline-offset: 2px; }
 .wedding-doc-file-picker > svg { flex: none; }
 .wedding-doc-file-picker span { display: grid; min-width: 0; gap: 4px; font-size: 14px; }
 .wedding-doc-file-picker small { color: #536960; font-size: 12px; }
+.wedding-upload-list { display: grid; gap: 2px; max-height: 144px; overflow: auto; list-style: none; margin: -6px 0 0; padding: 0 5px 0 0; }
+.wedding-upload-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 7px; min-height: 35px; border-bottom: 1px solid #e1eae5; font-size: 13px; }
+.wedding-upload-list li small { color: #536960; }
+.wedding-upload-list .icon-button { width: 30px; height: 30px; min-height: 30px; }
+.wedding-preview { display: grid; gap: 10px; padding: 14px; min-width: 0; }
+.wedding-preview h2 { overflow-wrap: anywhere; }
+.wedding-preview .guest-dialog-head .icon-button { flex: none; }
+.wedding-preview-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding-bottom: 7px; border-bottom: 1px solid #e1eae5; }
+.wedding-preview-filename { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.wedding-preview-filename svg { flex: none; color: #367064; }
+.wedding-preview-actions, .wedding-preview-pager { display: flex; align-items: center; gap: 5px; }
+.wedding-preview-pager span { min-width: 65px; text-align: center; font-variant-numeric: tabular-nums; color: #435b53; font-size: 12px; }
+.wedding-preview-stage { display: grid; justify-items: center; align-items: start; min-height: min(220px, 48vh); padding: 8px; background: #edf1ef; border-radius: 6px; }
+.wedding-preview-stage p { align-self: center; padding: 0 10px; color: #41594f; font-size: 14px; text-align: center; }
+.wedding-preview-stage img { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; }
+.wedding-preview-stage canvas { display: block; width: 100%; max-width: 720px; height: auto; background: #fff; }
+.wedding-preview-stage canvas[data-ready="false"] { display: none; }
+.wedding-pdf { display: grid; gap: 7px; min-width: 0; }
+.wedding-pdf > nav { justify-self: center; }
 
 @media (max-width: 540px) {
-  .wedding-doc-list li { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
+  .wedding-doc-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .wedding-doc-open { grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 8px; }
   .wedding-doc-file-icon { align-self: start; }
-  .wedding-doc-meta { grid-column: 2; }
-  .wedding-doc-list .guest-row-actions { grid-column: 2; justify-content: start; }
+  .wedding-doc-meta, .wedding-doc-list .guest-row-actions { margin-inline-start: 30px; }
+  .wedding-doc-list .guest-row-actions { justify-content: start; }
+  .wedding-preview-stage { padding: 4px; }
 }
