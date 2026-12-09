@@ -12,12 +12,12 @@ create table if not exists document_guard.unlocks (
   bucket_id text not null check (bucket_id in ('home-documents-private', 'wedding-documents-private')),
   document_id uuid not null,
   created_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '2 minutes')
+  expires_at timestamptz not null default (now() + interval '2 minutes'),
+  unique (user_id, origin_session, bucket_id, document_id)
 );
 alter table document_guard.unlocks enable row level security;
 revoke all on document_guard.unlocks from public, anon, authenticated;
 create index if not exists document_unlock_reader_idx on document_guard.unlocks(reader_session, bucket_id, document_id);
-create index if not exists document_unlock_cleanup_idx on document_guard.unlocks(user_id, expires_at);
 
 create or replace function public.begin_private_document_unlock(p_bucket text, p_document_id uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
@@ -35,9 +35,11 @@ begin
     else false end) then
     raise exception 'Document unavailable' using errcode = '42501';
   end if;
-  delete from document_guard.unlocks where user_id = person and expires_at <= now();
   insert into document_guard.unlocks(user_id, origin_session, bucket_id, document_id)
-    values (person, login_session, p_bucket, p_document_id) returning id into unlock_id;
+    values (person, login_session, p_bucket, p_document_id)
+    on conflict (user_id, origin_session, bucket_id, document_id) do update
+      set id = excluded.id, reader_session = null, created_at = excluded.created_at, expires_at = excluded.expires_at
+    returning id into unlock_id;
   return unlock_id;
 end;
 $$;
@@ -64,7 +66,7 @@ $$;
 
 create or replace function public.close_private_document_unlock(p_unlock uuid)
 returns void language sql security definer set search_path = '' as $$
-  delete from document_guard.unlocks u where u.id = p_unlock and u.user_id = (select auth.uid())
+  update document_guard.unlocks u set expires_at = now() where u.id = p_unlock and u.user_id = (select auth.uid())
     and u.reader_session = ((select auth.jwt()) ->> 'session_id')::uuid;
 $$;
 
