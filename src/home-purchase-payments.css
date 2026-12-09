@@ -1,0 +1,19 @@
+.home-payment-header { align-items: flex-start; flex-wrap: wrap; }
+.home-payment-header div { min-width: 0; }
+.home-payment-header small { display: block; margin-top: 5px; color: var(--plan-muted); line-height: 1.45; }
+.home-payment-header button { white-space: nowrap; min-height: 36px; padding-block: 6px; }
+.home-payment-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px 14px; background: #edf5f2; }
+.home-payment-summary div { min-width: 0; }
+.home-payment-summary dt, .home-payment-text small { color: var(--plan-muted); font-size: 12px; }
+.home-payment-summary dd { margin: 4px 0 0; font-size: 16px; font-weight: 800; color: var(--plan-ink); overflow-wrap: anywhere; }
+.home-payment-list { list-style: none; padding: 0; margin: 0; }
+.home-payment-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, auto) auto; gap: 7px 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--plan-line); }
+.home-payment-text { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; font-size: 14px; }
+.home-payment-text p { margin: 0; color: var(--plan-muted); font-size: 12px; }
+.home-payment-value { font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.home-payment-empty { margin: 0; padding: 12px 14px; font-size: 13px; color: var(--plan-muted); }
+.home-payment-panel > .plan-storage { padding: 8px 14px; }
+@media (max-width: 510px) {
+  .home-payment-list li { grid-template-columns: minmax(0, 1fr) minmax(70px, auto); }
+  .home-payment-list .guest-row-actions { grid-column: 1 / -1; }
+}

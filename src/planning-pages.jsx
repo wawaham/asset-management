@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Dialog, MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { ArrowUpRight, Check, ChevronDown, ClipboardList, House, Pencil, Plus, Save, Search, Trash2, UsersRound, WalletCards, X } from 'lucide-react';
 import { budgetGroups, calculateHomeBudget, isCompanyGift, parseManwon, sortWeddingGuests, summarizeGuestGifts, summarizeGuestHeadcount, summarizeParentGuests } from './planning-model';
@@ -14,6 +14,7 @@ const blankGuest = { name: '', relation: '', status: 'uncontacted', expected: ''
 const emptyGuestList = { guests: [] };
 const guestFields = ['guests', 'parentGuestEstimates'];
 const weddingCashSpentLabel = '현재 자산에 이미 반영된 결혼·신혼여행 현금 지출';
+const HomePurchasePayments = lazy(() => import('./home-purchase-payments'));
 const guestOrders = {
   registered: '등록순', name: '이름 가나다순', relation: '관계 가나다순',
   expected: '예상 축의금 높은 순', received: '받은 축의금 높은 순',
@@ -61,7 +62,7 @@ export function PlanningStorage({ document, automatic = false }) {
   );
 }
 
-export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, assetLoading }) {
+export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, assetLoading, onOpenHomeDocuments }) {
   const guestDocument = usePlanningDocument('wedding_guests', userId, emptyGuestList, { readOnly: true });
   const plan = document.data;
   const updateAmount = (key, value) => document.update((current) => ({ ...current, [key]: value }));
@@ -69,12 +70,14 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
   const budget = calculateHomeBudget(assetTotal ?? 0, plan, guestGifts, assetMonth);
   const unfilled = budgetGroups.flatMap(({ items }) => items).filter(([id]) => !plan[id] || plan[id] === '.').length;
   const sourceAvailable = assetTotal !== null;
+  const hasPayments = budget.payments.paidTotal > 0;
+  const paidAbovePrice = budget.target > 0 && budget.payments.paidTotal > budget.target;
   const metrics = [
     ['매수 부대비용', budget.groupTotals[0], 'fees'],
     ['남은 결혼 · 신혼여행 비용', budget.weddingRemaining, 'wedding'],
     ['입주 · 신혼 살림', budget.groupTotals[2], 'move'],
     ['비상금', budget.reserve, 'reserve'],
-    ['집값에 쓸 자기자금', budget.ownBudget, 'cash'],
+    [hasPayments ? '앞으로 집값에 쓸 자기자금' : '집값에 쓸 자기자금', budget.ownBudget, 'cash'],
   ];
   const barTotal = metrics.reduce((total, [, value]) => total + value, 0);
   const unresolved = Object.keys(document.budgetChoices).filter((key) => key !== 'extraGifts' && !plan[key]).length;
@@ -106,9 +109,12 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
             {field('retirementInwoong', '인웅 주택구입용 퇴직금', '현재 자산에 포함하지 않은 사용 예정 금액')}
             {field('retirementWoonjung', '운정 주택구입용 퇴직금', '현재 자산에 포함하지 않은 사용 예정 금액')}
             {field('extraHomeFunds', '추가 주택구입 자금', '현재 자산에 포함하지 않은 추가 자금')}
-            {field('loan', '예상 주택담보대출', '실제로 사용할 예정인 금액')}
-            {field('target', '비교할 아파트 매매가')}
+            {field('loan', '예상 주택담보대출', '이미 실행한 매수대출을 포함한 전체 예상 금액')}
+            {field('target', '아파트 매매가', '계약했다면 계약서에 적힌 매매가')}
           </section>
+          <Suspense fallback={<p role="status">납부 내역을 불러오는 중입니다.</p>}>
+            <HomePurchasePayments document={document} assetMonth={assetMonth} budget={budget} onOpenHomeDocuments={onOpenHomeDocuments} />
+          </Suspense>
           {budgetGroups.map((group, index) => (
             <details className="plan-section plan-expenses" key={group.id} open>
               <summary className="plan-section-head"><h2>{group.label}</h2><span>{money(budget.groupTotals[index])} <ChevronDown size={16} /></span></summary>
@@ -137,7 +143,9 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
               ? (assetLoading ? '자산 기록을 불러오는 중입니다.' : '불러온 자산 기록이 없습니다.')
               : budget.outlayGap > 0
                 ? '비용과 비상금을 충당할 자기자금이 부족합니다.'
-                : `자기자금 ${money(budget.ownBudget)} + 예상 대출 ${money(budget.loan)}`}</small>
+                : hasPayments
+                  ? `이미 낸 매매대금 ${money(budget.payments.paidTotal)} + 앞으로 쓸 자금 ${money(budget.ownBudget + budget.loanRemaining)}`
+                  : `자기자금 ${money(budget.ownBudget)} + 예상 대출 ${money(budget.loan)}`}</small>
             {unfilled > 0 && <span className="plan-result-tag">비용 {unfilled}개 미입력 · 빈칸은 0원</span>}
             {unresolved > 0 && <span className="plan-result-tag">합의가 필요한 예산 항목 {unresolved}개</span>}
           </section>
@@ -150,7 +158,8 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
               <div><dt>운정 주택구입용 퇴직금</dt><dd>+{money(budget.retirementWoonjung)}</dd></div>
               <div><dt>추가 주택구입 자금</dt><dd>+{money(budget.extraHomeFunds)}</dd></div>
               {budget.giftsInAssets > 0 && <div><dt>자산에 포함된 축의금 제외</dt><dd>−{money(budget.giftsInAssets)}</dd></div>}
-              <div><dt>쓸 수 있는 자기자금</dt><dd>{sourceAvailable ? money(budget.cash) : '—'}</dd></div>
+              {sourceAvailable && budget.payments.cashNotReflected > 0 && <div><dt>자산에 아직 빠지지 않은 납부액</dt><dd>−{money(budget.payments.cashNotReflected)}</dd></div>}
+              <div><dt>{hasPayments ? '남아 있는 자기자금' : '쓸 수 있는 자기자금'}</dt><dd>{sourceAvailable ? money(budget.cash) : '—'}</dd></div>
             </dl>
             {sourceAvailable && barTotal > 0 && <div className="plan-allocation" aria-hidden="true">
               {metrics.filter(([, value]) => value > 0).map(([label, value, tone]) => <i key={label} data-tone={tone} style={{ flexGrow: value / barTotal }} />)}
@@ -161,12 +170,18 @@ export function HomeBudgetPage({ document, userId, assetTotal, assetMonth, asset
             {sourceAvailable && budget.outlayGap > 0 && <p className="plan-warning">집값을 빼고도 비용·비상금에 쓸 자기자금이 {money(budget.outlayGap)} 부족합니다.</p>}
           </section>
           {sourceAvailable && budget.target > 0 && <section className="plan-section plan-breakdown">
-            <div className="plan-section-head"><h2>목표 매매가 비교</h2></div>
+            <div className="plan-section-head"><h2>{hasPayments ? '계약 후 남은 자금' : '목표 매매가 비교'}</h2></div>
             <dl className="plan-source">
-              <div><dt>목표 매매가</dt><dd>{money(budget.target)}</dd></div>
-              <div><dt>비용·비상금 포함 필요액</dt><dd>{money(budget.target + budget.outlays)}</dd></div>
-              <div data-negative={budget.targetBalance < 0}><dt>{budget.targetBalance < 0 ? '부족한 자금' : '남는 자금'}</dt><dd>{money(Math.abs(budget.targetBalance))}</dd></div>
+              <div><dt>{hasPayments ? '입력한 매매가' : '목표 매매가'}</dt><dd>{money(budget.target)}</dd></div>
+              {hasPayments && <>
+                <div><dt>이미 낸 매매대금</dt><dd>{money(budget.payments.paidTotal)}</dd></div>
+                <div><dt>남은 매매대금</dt><dd>{money(budget.remainingPrice)}</dd></div>
+                <div><dt>앞으로 사용할 예상 주담대</dt><dd>{money(Math.min(budget.remainingPrice, budget.loanRemaining))}</dd></div>
+              </>}
+              {!paidAbovePrice && <div><dt>비용·비상금 포함 필요액</dt><dd>{money(budget.remainingPrice + budget.outlays)}</dd></div>}
+              {!paidAbovePrice && <div data-negative={budget.targetBalance < 0}><dt>{budget.targetBalance < 0 ? '부족한 자금' : '납부 후 남는 자금'}</dt><dd>{money(Math.abs(budget.targetBalance))}</dd></div>}
             </dl>
+            {paidAbovePrice && <p className="plan-warning">누적 납부액이 입력한 매매가보다 큽니다. 매매가나 중복 납부 기록을 확인해 주세요.</p>}
           </section>}
           <p className="plan-footnote">결혼·신혼여행 비용은 자산에 이미 반영한 현금 지출을 제외한 나머지만 차감합니다. 축의금은 결혼 가계부의 별도 재원이며 집값에 쓸 자금에 포함하지 않습니다.</p>
         </aside>

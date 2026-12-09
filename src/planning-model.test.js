@@ -15,6 +15,56 @@ test('subtracts every expense group and reserve before adding the planned mortga
   assert.equal(budget.targetBalance, -9_500_000);
 });
 
+const payment = (id, amount, source = 'cash', reflectedMonth = '') =>
+  ({ id, stage: 'deposit', amount, source, date: '2026-12-09', reflectedMonth });
+
+test('already paid cash keeps the price ceiling unchanged before and after the snapshot reflects it', () => {
+  const plan = { target: '95000', loan: '60000', reserve: '1000' };
+  const before = calculateHomeBudget(370_000_000, plan, undefined, '2026-11');
+  const pending = calculateHomeBudget(370_000_000, { ...plan, homePurchasePayments: [payment('a', 30_000_000)] }, undefined, '2026-11');
+  const reflectedPlan = { ...plan, homePurchasePayments: [payment('a', 30_000_000, 'cash', '2026-12')] };
+  const reflected = calculateHomeBudget(340_000_000, reflectedPlan, undefined, '2026-12');
+  assert.equal(before.maxPrice, 960_000_000);
+  assert.equal(before.targetBalance, 10_000_000);
+  for (const result of [pending, reflected, calculateHomeBudget(340_000_000, reflectedPlan, undefined, '2027-01')]) {
+    assert.equal(result.maxPrice, before.maxPrice);
+    assert.equal(result.targetBalance, before.targetBalance);
+    assert.equal(result.ownBudget, 330_000_000);
+    assert.equal(result.remainingPrice, 920_000_000);
+  }
+  assert.equal(pending.payments.cashNotReflected, 30_000_000);
+  assert.equal(reflected.payments.cashNotReflected, 0);
+  assert.equal(calculateHomeBudget(370_000_000, reflectedPlan, undefined, '2026-11').payments.cashNotReflected, 30_000_000);
+});
+
+test('loan-funded payments count as paid once and only undrawn loans fund the remaining price', () => {
+  const plan = { target: '20000', loan: '25000', reserve: '2000', homePurchasePayments: [
+    payment('a', 10_000_000, 'cash', '2026-12'), payment('b', 130_000_000, 'loan'),
+  ] };
+  const budget = calculateHomeBudget(20_000_000, plan, undefined, '2026-12');
+  assert.equal(budget.loanRemaining, 120_000_000);
+  assert.equal(budget.payments.paidTotal, 140_000_000);
+  assert.equal(budget.remainingPrice, 60_000_000);
+  assert.equal(budget.targetBalance, 0);
+  assert.equal(budget.maxPrice, 260_000_000);
+});
+
+test('paid-only money cannot make up a shortfall for non-purchase expenses', () => {
+  const budget = calculateHomeBudget(10_000_000, { target: '95000', loan: '60000', tax: '1000', reserve: '500',
+    homePurchasePayments: [payment('a', 100_000_000, 'cash', '2026-12')] }, undefined, '2026-12');
+  assert.equal(budget.payments.paidTotal, 100_000_000);
+  assert.equal(budget.outlayGap, 5_000_000);
+  assert.equal(budget.maxPrice, 0);
+});
+
+test('importing local home payments does not overwrite existing shared payments', () => {
+  const saved = payment('a', 500_000);
+  const newPayment = payment('b', 50_000);
+  const result = previewPlanningImport('home_budget', { homePurchasePayments: [saved] },
+    { homePurchasePayments: [payment('a', 90_000), newPayment, newPayment] }, {});
+  assert.deepEqual(result, { additions: 1, data: { homePurchasePayments: [saved, newPayment] } });
+});
+
 test('a planned mortgage does not cover non-purchase cash needs', () => {
   const budget = calculateHomeBudget(20_000_000, { reserve: '3000', loan: '30000', target: '15000' });
   assert.equal(budget.maxPrice, 0);

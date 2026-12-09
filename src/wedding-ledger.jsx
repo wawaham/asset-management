@@ -2,20 +2,20 @@ import React, { lazy, Suspense, useState } from 'react';
 import { MenuItem, TextField } from '@mui/material';
 import { ChevronDown, Paperclip, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react';
 import { HomeBudgetPage, money, PlanningStorage } from './planning-pages';
-import { summarizeGuestGifts, summarizeWeddingExpenses, summarizeWeddingGiftAllocations, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
+import { homePurchasePayments, homePurchaseStages, summarizeGuestGifts, summarizeWeddingExpenses, summarizeWeddingGiftAllocations, weddingExpenseAmount, weddingExpenses, weddingLedgerExpenses, weddingLedgerItems } from './planning-model';
 import { usePlanningDocument } from './use-planning-document';
-import { useWeddingDocuments } from './wedding-documents';
+import { homeDocumentTypes, usePrivateDocuments, weddingDocumentTypes } from './wedding-documents';
 import './wedding-ledger.css';
 
 const emptyBudget = {};
 const emptyGuestList = { guests: [] };
-const automaticPlanningFields = ['weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations', 'propertyChecklists'];
+const automaticPlanningFields = ['weddingExpenses', 'weddingLedgerBudget', 'weddingGiftAllocations', 'propertyChecklists', 'homePurchasePayments'];
 const categoryNames = Object.fromEntries(weddingLedgerItems);
 const alwaysVisibleCategories = new Set(['venue', 'studio', 'weddingExtra']);
 const ExpenseForm = lazy(() => import('./wedding-expense-form'));
 const WeddingBudgetForm = lazy(() => import('./wedding-budget-form'));
 const PropertyChecklistPage = lazy(() => import('./property-checklist-page'));
-const WeddingDocumentsPage = lazy(() => import('./wedding-documents-page'));
+const PrivateDocumentsPage = lazy(() => import('./wedding-documents-page'));
 
 function today() {
   const date = new Date();
@@ -200,14 +200,23 @@ function WeddingLedgerPage({ document, userId, documentsStore, onOpenWeddingDocu
   );
 }
 
-export function HomePlanningPages({ page, userId, weddingDocumentExpenseId, onOpenWeddingDocuments, ...budgetProps }) {
+export function HomePlanningPages({ page, userId, documentLinkId, onOpenWeddingDocuments, ...budgetProps }) {
   const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticFields: automaticPlanningFields });
-  const documentsStore = useWeddingDocuments(userId, page === 'ledger' || page === 'wedding-documents');
+  const weddingStore = usePrivateDocuments(userId, page === 'ledger' || page === 'wedding-documents');
+  const homeStore = usePrivateDocuments(userId, page === 'home-documents', 'home');
   if (page === 'property-checklist') return <Suspense fallback={<p role="status">매수 체크리스트를 여는 중입니다.</p>}><PropertyChecklistPage document={document} /></Suspense>;
-  if (page === 'wedding-documents') return <Suspense fallback={<p role="status">결혼 서류함을 여는 중입니다.</p>}>
-    <WeddingDocumentsPage key={weddingDocumentExpenseId} store={documentsStore} expenses={document.scope === 'shared' ? weddingLedgerExpenses(document.savedData) : []} initialExpenseId={weddingDocumentExpenseId} />
-  </Suspense>;
+  if (page === 'wedding-documents' || page === 'home-documents') {
+    const home = page === 'home-documents';
+    const label = home ? '주택 서류' : '결혼 서류';
+    const links = document.scope !== 'shared' ? [] : home
+      ? homePurchasePayments(document.savedData).map((entry) => ({ ...entry, title: homePurchaseStages[entry.stage] }))
+      : weddingLedgerExpenses(document.savedData);
+    return <Suspense fallback={<p role="status">{label}함을 여는 중입니다.</p>}>
+      <PrivateDocumentsPage key={`${page}:${documentLinkId}`} store={home ? homeStore : weddingStore} expenses={links}
+        initialExpenseId={documentLinkId} documentLabel={label} categories={home ? homeDocumentTypes : weddingDocumentTypes} linkLabel={home ? '납부' : '지출'} />
+    </Suspense>;
+  }
   return page === 'ledger'
-    ? <WeddingLedgerPage document={document} userId={userId} documentsStore={documentsStore} onOpenWeddingDocuments={onOpenWeddingDocuments} />
+    ? <WeddingLedgerPage document={document} userId={userId} documentsStore={weddingStore} onOpenWeddingDocuments={onOpenWeddingDocuments} />
     : <HomeBudgetPage {...budgetProps} document={document} userId={userId} />;
 }

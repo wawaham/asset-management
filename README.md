@@ -55,6 +55,10 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 **결혼 서류**는 PDF, JPG, PNG, WebP를 파일당 6MB, 한 번에 10개까지 선택하거나 끌어다 놓을 수 있습니다. 제목을 누르면 첨부 파일을 미리 볼 수 있고, 수정에서 같은 서류에 파일을 더 넣을 수 있습니다. 기존 공유 멤버만 서류를 열 수 있습니다. Supabase에 `20261204000100_create_wedding_documents.sql`, `20261204000200_add_wedding_document_attachments.sql`을 순서대로 반영합니다.
 
+**내 집 예산**의 매매대금 납부에는 매매가에 충당된 실납부액만 입력합니다. 자기자금 납부액은 월별 자산에서 처음 차감한 월을 지정하기 전까지 남은 현금에서만 차감합니다. 납부액은 전체 매수 예산에 유지되지만 다시 쓸 수 있는 현금에는 포함하지 않습니다. 매수대출 납부는 전체 예상 대출에서 차감합니다.
+
+**주택 서류**는 기존 공유 멤버 전용 비공개 공간으로, 매매약정서·매매계약서·납부 증빙 등의 PDF와 이미지를 보관하고 납부 내역과 연결할 수 있습니다. 새 환경은 Supabase에 `20261209000100_create_home_documents.sql`도 반영합니다.
+
 ## GitHub Pages 배포
 
 `.github/workflows/deploy.yml`이 포함되어 있습니다. GitHub 레포에 `main` 브랜치로 푸시하면 자동으로 빌드하고 GitHub Pages에 배포합니다.

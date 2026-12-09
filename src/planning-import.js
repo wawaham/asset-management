@@ -25,7 +25,7 @@ export function previewPlanningImport(kind, shared, previous, budgetChoices) {
     return { additions: additions.length + newParents.length, changedGuests, data };
   }
 
-  const itemLists = ['weddingExpenses', 'propertyChecklists'];
+  const itemLists = ['weddingExpenses', 'propertyChecklists', 'homePurchasePayments'];
   const additions = Object.entries(previous).filter(([key, value]) => !itemLists.includes(key) && key !== 'weddingCashSpentByMonth' && value != null && value !== '' &&
     !Object.hasOwn(budgetChoices, key) && (shared[key] == null || shared[key] === ''));
   const data = { ...shared, ...Object.fromEntries(additions) };

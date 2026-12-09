@@ -46,6 +46,31 @@ export function weddingExpenses(plan) {
   return Array.isArray(plan.weddingExpenses) ? plan.weddingExpenses : [];
 }
 
+export const homePurchaseStages = { agreement: '매매약정금', deposit: '계약금', interim: '중도금', closing: '잔금' };
+
+export function homePurchasePayments(plan) {
+  return (Array.isArray(plan.homePurchasePayments) ? plan.homePurchasePayments : [])
+    .filter((payment) => payment && payment.id && /^\d{4}-\d{2}-\d{2}$/.test(payment.date) && Object.hasOwn(homePurchaseStages, payment.stage) &&
+      ['cash', 'loan'].includes(payment.source) && Number.isSafeInteger(payment.amount) && payment.amount > 0);
+}
+
+export function summarizeHomePurchasePayments(plan, assetMonth) {
+  let cashPaid = 0;
+  let loanPaid = 0;
+  let cashReflected = 0;
+  for (const payment of homePurchasePayments(plan)) {
+    if (payment.source === 'loan') loanPaid += payment.amount;
+    else {
+      cashPaid += payment.amount;
+      if (assetMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(payment.reflectedMonth) &&
+          payment.reflectedMonth >= payment.date?.slice(0, 7) && payment.reflectedMonth <= assetMonth) {
+        cashReflected += payment.amount;
+      }
+    }
+  }
+  return { cashPaid, loanPaid, cashReflected, paidTotal: cashPaid + loanPaid, cashNotReflected: cashPaid - cashReflected };
+}
+
 export function weddingLedgerExpenses(plan) {
   return weddingExpenses(plan).filter(({ category }) => weddingLedgerCategories.has(category));
 }
@@ -154,13 +179,16 @@ export function calculateHomeBudget(assetTotal, plan, guestGifts = { received: 0
   const weddingCashSpent = assetMonth ? parseManwon(plan.weddingCashSpentByMonth?.[assetMonth]) : 0;
   const weddingRemaining = Math.max(0, weddingOwnCost - weddingCashSpent);
   const giftsInAssets = Math.min(guestGifts.received, parseManwon(plan.giftsInAssets));
+  const payments = summarizeHomePurchasePayments(plan, assetMonth);
   // Exclude gifts already counted in assets without offsetting the planned wedding costs.
-  const cash = Math.max(0, assetTotal - excluded - giftsInAssets) + addedHomeFunds;
+  const cash = Math.max(0, assetTotal - excluded - giftsInAssets) + addedHomeFunds - payments.cashNotReflected;
+  const loanRemaining = Math.max(0, loan - payments.loanPaid);
+  const remainingPrice = Math.max(0, target - payments.paidTotal);
   const outlays = purchaseFees + weddingRemaining + move + reserve;
   const ownBudget = Math.max(0, cash - outlays);
-  const maxPrice = Math.max(0, cash + loan - outlays);
   const outlayGap = Math.max(0, outlays - cash);
-  // A mortgage cannot cover more than the purchase price itself.
-  const targetBalance = cash + Math.min(loan, target) - outlays - target;
-  return { groupTotals, outlays, cash, ownBudget, maxPrice: outlayGap ? 0 : maxPrice, outlayGap, loan, target, targetBalance, excluded, reserve, giftsInAssets, weddingOwnCost, weddingRemaining, retirementInwoong, retirementWoonjung, extraHomeFunds, addedHomeFunds };
+  const maxPrice = outlayGap ? 0 : payments.paidTotal + ownBudget + loanRemaining;
+  // Only undrawn purchase loans can cover the unpaid portion of the price.
+  const targetBalance = cash + Math.min(loanRemaining, remainingPrice) - outlays - remainingPrice;
+  return { groupTotals, outlays, cash, ownBudget, maxPrice, outlayGap, loan, loanRemaining, target, remainingPrice, targetBalance, payments, excluded, reserve, giftsInAssets, weddingOwnCost, weddingRemaining, retirementInwoong, retirementWoonjung, extraHomeFunds, addedHomeFunds };
 }

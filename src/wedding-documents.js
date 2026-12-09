@@ -1,24 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { checkWeddingDocumentFile, weddingDocumentBatchLimit, weddingDocumentFiles } from './wedding-document-files';
 
-const bucket = 'wedding-documents-private';
-const table = 'wedding_documents';
-const columns = 'id, title, category, file_name, content_type, byte_size, expense_id, created_at, additional_files:wedding_document_attachments(id, file_name, content_type, byte_size, upload_order, created_at)';
 export const weddingDocumentTypes = { contract: '계약서', quote: '견적서', receipt: '영수증·결제 증빙', other: '기타' };
+export const homeDocumentTypes = { agreement: '매매약정서', contract: '매매계약서', receipt: '이체확인증·납부 증빙', loan: '대출 서류', registration: '등기·신고 서류', other: '기타' };
 
-function folder() {
-  return supabase.storage.from(bucket);
-}
+const collections = {
+  wedding: { bucket: 'wedding-documents-private', table: 'wedding_documents', attachments: 'wedding_document_attachments', save: 'save_wedding_document_files' },
+  home: { bucket: 'home-documents-private', table: 'home_documents', attachments: 'home_document_attachments', save: 'save_home_document_files' },
+};
 
-async function loadWeddingFile(file) {
-  const result = await folder().download(file.path);
+async function loadPrivateFile(bucket, file) {
+  const result = await supabase.storage.from(bucket).download(file.path);
   if (result.error) throw new Error('파일을 불러오지 못했습니다.');
   return result.data;
 }
 
-export async function downloadWeddingFile(file) {
-  const blob = await loadWeddingFile(file);
+async function downloadPrivateFile(bucket, file) {
+  const blob = await loadPrivateFile(bucket, file);
   const url = URL.createObjectURL(blob);
   const link = window.document.createElement('a');
   link.href = url;
@@ -29,10 +28,15 @@ export async function downloadWeddingFile(file) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function useWeddingDocuments(userId, enabled) {
+export function usePrivateDocuments(userId, enabled, collection = 'wedding') {
+  const { bucket, table, attachments, save } = collections[collection];
+  const columns = `id, title, category, file_name, content_type, byte_size, expense_id, created_at, additional_files:${attachments}(id, file_name, content_type, byte_size, upload_order, created_at)`;
   const [status, setStatus] = useState('loading');
   const [documents, setDocuments] = useState([]);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const loadFile = useCallback((file) => loadPrivateFile(bucket, file), [bucket]);
+  const downloadFile = useCallback((file) => downloadPrivateFile(bucket, file), [bucket]);
+  const folder = () => supabase.storage.from(bucket);
 
   useEffect(() => {
     if (!enabled) return;
@@ -59,7 +63,7 @@ export function useWeddingDocuments(userId, enabled) {
     }
     load();
     return () => { active = false; };
-  }, [userId, enabled, reloadVersion]);
+  }, [userId, enabled, reloadVersion, table, columns]);
 
   async function saveDocument(draft, files) {
     if (status !== 'ready') throw new Error('저장소에 연결되지 않았습니다.');
@@ -87,7 +91,7 @@ export function useWeddingDocuments(userId, enabled) {
         throw new Error('파일을 올리지 못했습니다. 연결 상태를 확인해 주세요.');
       }
     }
-    const result = await supabase.rpc('save_wedding_document_files', {
+    const result = await supabase.rpc(save, {
       p_id: id, p_create: create, p_fields: fields, p_files: uploads.map(({ metadata }) => metadata),
     });
     let saved = result.data;
@@ -119,5 +123,5 @@ export function useWeddingDocuments(userId, enabled) {
     setDocuments((current) => current.filter((entry) => entry.id !== id));
   }
 
-  return { status, documents, saveDocument, loadWeddingFile, deleteDocument, refresh: () => setReloadVersion((value) => value + 1) };
+  return { status, documents, saveDocument, loadFile, downloadFile, deleteDocument, refresh: () => setReloadVersion((value) => value + 1) };
 }

@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Dialog } from '@mui/material';
 import { ChevronLeft, ChevronRight, Download, FileText, X } from 'lucide-react';
 import { weddingDocumentFiles } from './wedding-document-files';
-import { downloadWeddingFile } from './wedding-documents';
 import WeddingPreviewZoom from './wedding-preview-zoom';
 import { useWeddingPreviewGestures } from './wedding-preview-gestures';
 
@@ -52,7 +51,7 @@ function FilePreview({ file, loadFile }) {
   </div>;
 }
 
-export default function WeddingDocumentPreview({ entry, loadFile, onClose }) {
+export default function WeddingDocumentPreview({ entry, loadFile, downloadFile, onClose }) {
   const [files] = useState(() => weddingDocumentFiles(entry));
   const [index, setIndex] = useState(0);
   const [downloading, setDownloading] = useState(false);
@@ -62,7 +61,7 @@ export default function WeddingDocumentPreview({ entry, loadFile, onClose }) {
   async function download() {
     setDownloading(true);
     setError('');
-    try { await downloadWeddingFile(file); }
+    try { await downloadFile(file); }
     catch { setError('파일을 내려받지 못했습니다.'); }
     finally { setDownloading(false); }
   }
