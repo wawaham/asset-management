@@ -49,7 +49,9 @@ import {
 } from 'lucide-react';
 import { supabase, isSupabaseReady } from './supabase';
 import { getAssetMonthContext } from './asset-months';
+import { assetPurposeSpending } from './asset-purpose-spending';
 import { WeddingGuestsPage } from './planning-pages';
+import { usePlanningDocument } from './use-planning-document';
 import { HomePlanningPages } from './wedding-ledger';
 import './styles.css';
 
@@ -84,6 +86,7 @@ const emptyTipContent = '<p></p>';
 const tipImageBucket = 'tip-images';
 const visitImageBucket = 'visit-images';
 const savedEmailKey = 'asset-wallet-saved-email';
+const emptyAssetPlan = {};
 const defaultVisitQuestions = [
   '주차 체감:',
   '관리비 / 장기수선충당금 확인 경로:',
@@ -1168,18 +1171,8 @@ function App() {
 
       {page === 'assets' ? (
         <>
-      <section className="summary-grid" aria-label="자산 요약">
-        <SummaryCard icon={<CircleDollarSign />} label="합산 자산" value={totals.combined} delta={summaryDeltas.combined} ticker tone="strong" />
-        <SummaryCard icon={<Users />} label="인웅 자산" value={totals.byOwner['인웅']} delta={summaryDeltas.inwoong} ticker />
-        <SummaryCard icon={<WalletCards />} label="운정 자산" value={totals.byOwner['운정']} delta={summaryDeltas.woonjung} ticker />
-        <SummaryCard
-          icon={monthlyGrowth >= 0 ? <ArrowUpRight /> : <ArrowDownRight />}
-          label={previousSnapshot ? `${previousSnapshot.month} 대비` : '전월 대비'}
-          value={monthlyGrowth}
-          ticker
-          accent={monthlyGrowth >= 0 ? 'up' : 'down'}
-        />
-      </section>
+      <AssetSummary key={session?.user.id ?? 'local'} userId={session?.user.id} totals={totals} deltas={summaryDeltas}
+        previousMonth={previousSnapshot?.month} change={monthlyGrowth} assetMonth={assetSourceReady && !hasUnsavedChanges ? selectedSnapshot?.month : undefined} />
 
       <section className="workspace">
         <div className="editor-panel">
@@ -1486,7 +1479,38 @@ function AuthScreen() {
   );
 }
 
-function SummaryCard({ icon, label, value, delta, tone, accent, ticker }) {
+function AssetSummary({ userId, totals, deltas, assetMonth, previousMonth, change }) {
+  const plan = usePlanningDocument('home_budget', userId, emptyAssetPlan, { readOnly: true });
+  const purpose = assetMonth && plan.mode === 'cloud' && plan.scope === 'shared'
+    ? assetPurposeSpending(plan.savedData, assetMonth, previousMonth, change) : null;
+  const current = purpose?.reflected;
+  const period = purpose?.comparison;
+  const hasBreakdown = Boolean(period && (period.wedding || period.home || period.weddingIncomplete));
+  const plannedDecrease = change < 0 && (period?.wedding ?? 0) + (period?.home ?? 0) > 0;
+  const combinedDelta = plannedDecrease && deltas.combined ? { ...deltas.combined, tone: 'purpose' } : deltas.combined;
+
+  return <section className="summary-grid" aria-label="자산 요약">
+    <SummaryCard icon={<CircleDollarSign />} label="합산 자산" value={totals.combined} delta={combinedDelta} ticker tone="strong">
+      {current && (current.wedding > 0 || current.home > 0) && <dl className="summary-purpose" aria-label="자산에 반영된 누적 지출">
+        {current.wedding > 0 && <div data-purpose="wedding"><dt>결혼·신혼여행비 누적</dt><dd>{formatWon(current.wedding)}</dd></div>}
+        {current.home > 0 && <div data-purpose="home"><dt>집값 자기자금 납부 누적</dt><dd>{formatWon(current.home)}</dd></div>}
+      </dl>}
+    </SummaryCard>
+    <SummaryCard icon={<Users />} label="인웅 자산" value={totals.byOwner['인웅']} delta={deltas.inwoong} ticker />
+    <SummaryCard icon={<WalletCards />} label="운정 자산" value={totals.byOwner['운정']} delta={deltas.woonjung} ticker />
+    <SummaryCard icon={change >= 0 ? <ArrowUpRight /> : <ArrowDownRight />} label={previousMonth ? `${previousMonth} 대비` : '전월 대비'}
+      value={change} ticker accent={plannedDecrease ? 'purpose' : change >= 0 ? 'up' : 'down'}>
+      {hasBreakdown && <dl className="summary-purpose" aria-label="비교 기간 자산 변동 내역">
+        {period.wedding !== null && period.wedding !== 0 && <div data-purpose="wedding"><dt>결혼·신혼여행비</dt><dd>{formatSignedWon(-period.wedding)}</dd></div>}
+        {period.home !== 0 && <div data-purpose="home"><dt>집값 자기자금 납부</dt><dd>{formatSignedWon(-period.home)}</dd></div>}
+        {period.weddingIncomplete && <div data-purpose="wedding"><dt>결혼비 비교</dt><dd>기록 부족</dd></div>}
+        {(period.wedding || period.home) ? <div><dt>{period.weddingIncomplete ? '미분류 변동' : '그 외 변동'}</dt><dd>{formatSignedWon(period.other)}</dd></div> : null}
+      </dl>}
+    </SummaryCard>
+  </section>;
+}
+
+function SummaryCard({ icon, label, value, delta, tone, accent, ticker, children }) {
   return (
     <article className={`summary-card ${tone || ''} ${accent || ''}`}>
       <div className="card-icon">{icon}</div>
@@ -1500,6 +1524,7 @@ function SummaryCard({ icon, label, value, delta, tone, accent, ticker }) {
           </em>
         )}
       </div>
+      {children}
     </article>
   );
 }

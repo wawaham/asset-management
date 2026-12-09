@@ -375,6 +375,44 @@ h2 {
   color: rgba(255, 255, 255, 0.64);
 }
 
+.summary-card.strong .summary-delta.purpose {
+  color: #e0eee9;
+}
+
+.summary-purpose {
+  display: grid;
+  gap: 7px;
+  margin: 13px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #d7e2dc;
+  color: #46564d;
+  font-size: 12px;
+}
+
+.summary-purpose div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 8px;
+}
+
+.summary-purpose dt {
+  font-weight: 750;
+}
+
+.summary-purpose dd {
+  margin: 0 0 0 auto;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-purpose [data-purpose="wedding"] { color: #704188; }
+.summary-purpose [data-purpose="home"] { color: #13665c; }
+.summary-card.strong .summary-purpose { border-color: rgba(255, 255, 255, 0.25); color: #e0eee9; }
+.summary-card.strong .summary-purpose [data-purpose="wedding"] { color: #f1defd; }
+.summary-card.strong .summary-purpose [data-purpose="home"] { color: #aaf1dd; }
+
 .ticker-number {
   display: inline-block;
   min-width: 9ch;
