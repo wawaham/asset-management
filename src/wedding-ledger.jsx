@@ -200,7 +200,7 @@ function WeddingLedgerPage({ document, userId, documentsStore, onOpenWeddingDocu
   );
 }
 
-export function HomePlanningPages({ page, userId, documentLinkId, onOpenWeddingDocuments, ...budgetProps }) {
+export function HomePlanningPages({ page, userId, userEmail, documentLinkId, onOpenWeddingDocuments, ...budgetProps }) {
   const document = usePlanningDocument('home_budget', userId, emptyBudget, { automaticFields: automaticPlanningFields });
   const weddingStore = usePrivateDocuments(userId, page === 'ledger' || page === 'wedding-documents');
   const homeStore = usePrivateDocuments(userId, page === 'home-documents', 'home');
@@ -213,7 +213,7 @@ export function HomePlanningPages({ page, userId, documentLinkId, onOpenWeddingD
       : weddingLedgerExpenses(document.savedData);
     return <Suspense fallback={<p role="status">{label}함을 여는 중입니다.</p>}>
       <PrivateDocumentsPage key={`${page}:${documentLinkId}`} store={home ? homeStore : weddingStore} expenses={links}
-        initialExpenseId={documentLinkId} documentLabel={label} categories={home ? homeDocumentTypes : weddingDocumentTypes} linkLabel={home ? '납부' : '지출'} />
+        initialExpenseId={documentLinkId} documentLabel={label} categories={home ? homeDocumentTypes : weddingDocumentTypes} linkLabel={home ? '납부' : '지출'} userEmail={userEmail} />
     </Suspense>;
   }
   return page === 'ledger'

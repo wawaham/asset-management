@@ -19,7 +19,8 @@ function FilePreview({ file, loadFile }) {
   useEffect(() => {
     let active = true;
     let url;
-    loadFile(file).then((content) => {
+    const request = new AbortController();
+    loadFile(file, request.signal).then((content) => {
       if (!active) return;
       if (file.content_type === 'application/pdf') setBlob(content);
       else {
@@ -27,7 +28,7 @@ function FilePreview({ file, loadFile }) {
         setImage(url);
       }
     }).catch(() => { if (active) setError('미리보기를 불러오지 못했습니다. 파일을 내려받아 확인해 주세요.'); });
-    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+    return () => { active = false; request.abort(); if (url) URL.revokeObjectURL(url); };
   }, [file, loadFile]);
 
   if (blob) return <Suspense fallback={<div className="wedding-preview-stage"><p role="status">PDF를 준비하는 중입니다.</p></div>}><WeddingPdfPreview blob={blob} /></Suspense>;

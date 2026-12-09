@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dialog, MenuItem, TextField } from '@mui/material';
 import { Download, FileText, Lock, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { money } from './planning-pages';
@@ -106,15 +106,56 @@ function DocumentForm({ entry, expenses, documentLabel, categories, linkLabel, o
   </Dialog>;
 }
 
-export default function PrivateDocumentsPage({ store, expenses, initialExpenseId, documentLabel, categories, linkLabel }) {
+function DocumentPasswordDialog({ action, onConfirm, onClose }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const input = useRef(null);
+
+  useEffect(() => { if (error && !pending) input.current?.focus(); }, [error, pending]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending || !input.current?.value) return;
+    const password = input.current.value;
+    input.current.value = '';
+    setPending(true);
+    setError('');
+    try { await onConfirm(password); }
+    catch (err) {
+      setError(err.message);
+      setPending(false);
+    }
+  }
+
+  return <Dialog open fullWidth maxWidth="xs" onClose={pending ? undefined : onClose}
+    aria-labelledby="document-password-title" aria-describedby="document-password-info">
+    <form className="wedding-doc-form" onSubmit={submit}>
+      <header className="guest-dialog-head"><h2 id="document-password-title">비밀번호 확인</h2>
+        <button type="button" className="icon-button" aria-label="닫기" disabled={pending} onClick={onClose}><X size={17} /></button>
+      </header>
+      <p id="document-password-info">{action === 'download' ? '서류를 내려받으려면' : '서류를 미리 보려면'} 현재 로그인한 계정의 비밀번호를 입력해 주세요.</p>
+      <TextField inputRef={input} type="password" required autoFocus fullWidth size="small" label="계정 비밀번호"
+        autoComplete="off" disabled={pending} error={Boolean(error)} />
+      {error && <p className="wedding-doc-error" role="alert">{error}</p>}
+      <div className="guest-dialog-actions">
+        <button type="button" className="secondary-button" disabled={pending} onClick={onClose}>취소</button>
+        <button type="submit" className="primary-button" disabled={pending}>{pending ? '확인 중' : '확인'}</button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+export default function PrivateDocumentsPage({ store, expenses, initialExpenseId, documentLabel, categories, linkLabel, userEmail }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [expenseId, setExpenseId] = useState(initialExpenseId || '');
   const [editor, setEditor] = useState(null);
+  const [challenge, setChallenge] = useState(null);
   const [previewing, setPreviewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [message, setMessage] = useState(null);
+  const mounted = useRef(false);
   const ready = store.status === 'ready';
   const expenseById = new Map(expenses.map((entry) => [entry.id, entry]));
   const search = query.trim().toLocaleLowerCase('ko-KR');
@@ -125,6 +166,38 @@ export default function PrivateDocumentsPage({ store, expenses, initialExpenseId
     loading: '서류를 불러오는 중입니다.', unavailable: '계정 연결이 필요한 저장소입니다.', denied: '이 계정은 공유 서류에 접근할 수 없습니다.',
     setup: '비공개 서류 저장소가 아직 설정되지 않았습니다.', error: '서류를 불러오지 못했습니다.',
   };
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!previewing) return undefined;
+    const { access } = previewing;
+    const timer = window.setTimeout(() => {
+      setPreviewing(null);
+      setMessage({ text: '미리보기가 잠겼습니다. 다시 열 때 비밀번호를 확인해 주세요.' });
+    }, Math.max(0, access.expiresAt - Date.now()));
+    return () => { window.clearTimeout(timer); void access.release(); };
+  }, [previewing]);
+
+  async function verifyAccess(password) {
+    const { entry, action: intention } = challenge;
+    const access = await store.unlock(entry.id, userEmail, password);
+    if (!mounted.current) { void access.release(); return; }
+    if (intention === 'preview') {
+      setChallenge(null);
+      setPreviewing({ entry, access });
+    } else {
+      try {
+        await access.downloadFile(weddingDocumentFiles(entry)[0]);
+        setChallenge(null);
+      } finally {
+        void access.release();
+      }
+    }
+  }
 
   async function action(entry, run, success) {
     setMessage(null);
@@ -154,7 +227,7 @@ export default function PrivateDocumentsPage({ store, expenses, initialExpenseId
         {filtered.map((entry) => {
           const files = weddingDocumentFiles(entry);
           return <li key={entry.id}>
-          <button type="button" className="wedding-doc-open" title="미리보기" aria-label={`${entry.title} 미리보기`} onClick={() => setPreviewing(entry)}>
+          <button type="button" className="wedding-doc-open" title="미리보기" aria-label={`${entry.title} 미리보기`} onClick={() => setChallenge({ entry, action: 'preview' })}>
             <FileText size={21} className="wedding-doc-file-icon" />
             <span className="wedding-doc-name"><strong>{entry.title}</strong><small>{files.length > 1 ? `첨부 파일 ${files.length}개` : entry.file_name}</small>
               {entry.expense_id && <small>{expenseById.get(entry.expense_id)?.title ?? `삭제된 ${linkLabel}`}</small>}</span>
@@ -162,7 +235,7 @@ export default function PrivateDocumentsPage({ store, expenses, initialExpenseId
           <div className="wedding-doc-meta"><span>{categories[entry.category]}</span><small>{dateFormat.format(new Date(entry.created_at))}</small></div>
           <div className="guest-row-actions">
             {files.length === 1 && <button type="button" className="icon-button" title="다운로드" aria-label={`${entry.title} 다운로드`} disabled={busyId !== null}
-              onClick={() => action(entry, () => store.downloadFile(files[0]))}><Download size={17} /></button>}
+              onClick={() => setChallenge({ entry, action: 'download' })}><Download size={17} /></button>}
             <button type="button" className="icon-button" title="수정" aria-label={`${entry.title} 수정`} onClick={() => setEditor(entry)}><Pencil size={16} /></button>
             <button type="button" className="icon-button guest-delete" title="삭제" aria-label={`${entry.title} 삭제`} onClick={() => setDeleting(entry)}><Trash2 size={16} /></button>
           </div>
@@ -170,7 +243,9 @@ export default function PrivateDocumentsPage({ store, expenses, initialExpenseId
         })}
       </ul> : <div className="wedding-doc-empty"><FileText size={26} /><strong>{store.documents.length ? '조건에 맞는 서류가 없습니다.' : '아직 올린 서류가 없습니다.'}</strong></div>}
     </>}
-    {previewing && <WeddingDocumentPreview entry={previewing} loadFile={store.loadFile} downloadFile={store.downloadFile} onClose={() => setPreviewing(null)} />}
+    {challenge && <DocumentPasswordDialog action={challenge.action} onConfirm={verifyAccess} onClose={() => setChallenge(null)} />}
+    {previewing && <WeddingDocumentPreview entry={previewing.entry} loadFile={previewing.access.loadFile}
+      downloadFile={previewing.access.downloadFile} onClose={() => setPreviewing(null)} />}
     {editor && <DocumentForm entry={editor} expenses={expenses} documentLabel={documentLabel} categories={categories} linkLabel={linkLabel} onClose={() => setEditor(null)} onSave={async (draft, files) => {
       await store.saveDocument(draft, files);
       setMessage({ text: draft.id ? '서류 정보를 저장했습니다.' : '서류를 올렸습니다.' });

@@ -61,6 +61,8 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 **주택 서류**는 기존 공유 멤버 전용 비공개 공간으로, 매매약정서·매매계약서·납부 증빙 등의 PDF와 이미지를 보관하고 납부 내역과 연결할 수 있습니다. 새 환경은 Supabase에 `20261209000100_create_home_documents.sql`도 반영합니다.
 
+주택·결혼 서류는 미리보기나 목록에서 내려받을 때 현재 로그인한 계정의 비밀번호를 다시 확인합니다. 미리보기는 열려 있는 동안 최대 5분간 유지됩니다. 현재 로그인과 별도로 비밀번호를 확인한 세션에만 선택한 건의 전용 읽기 권한을 주도록 Supabase에 `20261209000200_require_password_for_document_reads.sql`을 반영합니다.
+
 ## GitHub Pages 배포
 
 `.github/workflows/deploy.yml`이 포함되어 있습니다. GitHub 레포에 `main` 브랜치로 푸시하면 자동으로 빌드하고 GitHub Pages에 배포합니다.

@@ -1321,7 +1321,7 @@ function App() {
       ) : page === 'visits' ? (
         <VisitBoard session={session} />
       ) : ['budget', 'ledger', 'property-checklist', 'wedding-documents', 'home-documents'].includes(page) ? (
-        <HomePlanningPages key={session?.user.id} page={page} userId={session?.user.id} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading}
+        <HomePlanningPages key={session?.user.id} page={page} userId={session?.user.id} userEmail={session?.user.email} assetTotal={budgetSnapshot ? snapshotTotal(budgetSnapshot) : null} assetMonth={budgetSnapshot?.month} assetLoading={!assetSourceReady && loading}
           documentLinkId={documentLinkId} onOpenWeddingDocuments={(id) => openDocuments('wedding-documents', id)}
           onOpenHomeDocuments={(id) => openDocuments('home-documents', id)} />
       ) : page === 'guests' ? (

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { useEffect, useState } from 'react';
+import { supabase, verifyDocumentPassword } from './supabase';
 import { checkWeddingDocumentFile, weddingDocumentBatchLimit, weddingDocumentFiles } from './wedding-document-files';
 
 export const weddingDocumentTypes = { contract: '계약서', quote: '견적서', receipt: '영수증·결제 증빙', other: '기타' };
@@ -10,18 +10,11 @@ const collections = {
   home: { bucket: 'home-documents-private', table: 'home_documents', attachments: 'home_document_attachments', save: 'save_home_document_files' },
 };
 
-async function loadPrivateFile(bucket, file) {
-  const result = await supabase.storage.from(bucket).download(file.path);
-  if (result.error) throw new Error('파일을 불러오지 못했습니다.');
-  return result.data;
-}
-
-async function downloadPrivateFile(bucket, file) {
-  const blob = await loadPrivateFile(bucket, file);
+function downloadPrivateFile(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = window.document.createElement('a');
   link.href = url;
-  link.download = file.file_name;
+  link.download = filename;
   window.document.body.append(link);
   link.click();
   link.remove();
@@ -34,9 +27,50 @@ export function usePrivateDocuments(userId, enabled, collection = 'wedding') {
   const [status, setStatus] = useState('loading');
   const [documents, setDocuments] = useState([]);
   const [reloadVersion, setReloadVersion] = useState(0);
-  const loadFile = useCallback((file) => loadPrivateFile(bucket, file), [bucket]);
-  const downloadFile = useCallback((file) => downloadPrivateFile(bucket, file), [bucket]);
   const folder = () => supabase.storage.from(bucket);
+
+  async function unlock(documentId, email, password) {
+    const { data: unlockId, error: beginError } = await supabase.rpc('begin_private_document_unlock', {
+      p_bucket: bucket, p_document_id: documentId,
+    });
+    if (beginError || !unlockId) throw new Error('서류 확인을 시작하지 못했습니다. 다시 시도해 주세요.');
+    const access = await verifyDocumentPassword(userId, email, password);
+    const { error: confirmError } = await access.client.rpc('confirm_private_document_unlock', { p_unlock: unlockId });
+    if (confirmError) {
+      await access.release();
+      throw new Error('서류 접근을 확인하지 못했습니다. 다시 시도해 주세요.');
+    }
+    const controller = new AbortController();
+    function release() {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      void (async () => {
+        try { await access.client.rpc('close_private_document_unlock', { p_unlock: unlockId }); }
+        finally { await access.release(); }
+      })().catch(() => {});
+    }
+    async function loadFile(file, signal) {
+      if (controller.signal.aborted || signal?.aborted || Date.now() >= access.expiresAt) throw new Error('비밀번호를 다시 확인해 주세요.');
+      const request = new AbortController();
+      const abort = () => request.abort();
+      controller.signal.addEventListener('abort', abort, { once: true });
+      signal?.addEventListener('abort', abort, { once: true });
+      try {
+        const result = await access.client.storage.from(bucket).download(file.path, {}, { cache: 'no-store', signal: request.signal });
+        if (request.signal.aborted || result.error || !result.data) throw new Error('파일을 불러오지 못했습니다.');
+        return result.data;
+      } finally {
+        controller.signal.removeEventListener('abort', abort);
+        signal?.removeEventListener('abort', abort);
+      }
+    }
+    return {
+      expiresAt: access.expiresAt,
+      release,
+      loadFile,
+      downloadFile: async (file) => downloadPrivateFile(await loadFile(file), file.file_name),
+    };
+  }
 
   useEffect(() => {
     if (!enabled) return;
@@ -123,5 +157,5 @@ export function usePrivateDocuments(userId, enabled, collection = 'wedding') {
     setDocuments((current) => current.filter((entry) => entry.id !== id));
   }
 
-  return { status, documents, saveDocument, loadFile, downloadFile, deleteDocument, refresh: () => setReloadVersion((value) => value + 1) };
+  return { status, documents, saveDocument, unlock, deleteDocument, refresh: () => setReloadVersion((value) => value + 1) };
 }
